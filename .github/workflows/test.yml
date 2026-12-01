@@ -1,0 +1,48 @@
+name: test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 语法检查
+        run: |
+          node --check app/server.js
+          node --check app/features.js
+          node --check app/qrcode.js
+
+      - name: 判读与解析测试
+        run: node --test tests/judge.test.js
+
+      - name: 检查安装脚本行尾
+        shell: pwsh
+        run: |
+          # cmd.exe 只认 CRLF：LF 会让 setup.cmd 第 1 行就报错，
+          # 而 IExpress 隐藏控制台，表现为「双击 exe 没反应」（见 修复说明.md）
+          $bad = @()
+          foreach ($p in 'boot\setup.cmd') {
+            $t = [IO.File]::ReadAllText($p)
+            $bare = ([regex]::Matches($t, "(?<!`r)`n")).Count
+            if ($bare -gt 0) { $bad += "$p 含 $bare 个裸 LF" }
+          }
+          if ($bad.Count -gt 0) { throw ($bad -join '; ') }
+          Write-Host '行尾检查通过'
+
+      - name: 检查提交里没有大文件
+        shell: pwsh
+        run: |
+          $limit = 5MB
+          $big = git ls-files | ForEach-Object { Get-Item $_ } | Where-Object { $_.Length -gt $limit }
+          if ($big) { throw ("超过 5MB 的文件：" + ($big.Name -join ', ')) }
+          Write-Host '体积检查通过'
