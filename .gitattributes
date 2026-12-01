@@ -1,0 +1,16 @@
+* text=auto
+
+# 安装/启动脚本必须是 CRLF：cmd.exe 只认 CRLF，LF 会让 setup.cmd 第 1 行就报错，
+# 而 IExpress 隐藏控制台，表现就是「双击 exe 没反应」。详见 修复说明.md 末尾。
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+*.js  text eol=lf
+*.html text eol=lf
+*.md  text eol=lf
+*.json text eol=lf
+
+*.exe binary
+*.7z  binary
+*.png binary

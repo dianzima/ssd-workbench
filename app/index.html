@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>硬盘检测工作台 · 直连 CrystalDiskInfo / CrystalDiskMark</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--brand:#0f766e;--soft:#e6f4f1;
+--ok:#15803d;--ok-bg:#e8f6ec;--warn:#b45309;--warn-bg:#fef3c7;--bad:#b91c1c;--bad-bg:#fee2e2;--idle-bg:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6;
+ font-family:"Microsoft YaHei","PingFang SC",-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:20px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+h1{font-size:21px;margin:0 0 3px}
+.sub{color:var(--muted);font-size:12.5px;margin:0}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{font-size:12px;padding:4px 10px;border-radius:20px;background:var(--idle-bg);color:var(--muted);border:1px solid var(--line)}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.tab{font-size:13px;padding:7px 14px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer}
+.tab.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+.panel{display:none}.panel.on{display:block}
+.cols{display:grid;grid-template-columns:350px 1fr;gap:16px;align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 12px}
+.card h3{font-size:13px;margin:14px 0 6px;color:var(--muted)}
+label.f{display:block;font-size:12.5px;color:var(--muted);margin-bottom:10px}
+label.f select,label.f input[type=number],label.f input[type=text]{width:100%;font:inherit;font-size:14px;color:var(--ink);
+ background:#fff;border:1px solid var(--line);border-radius:7px;padding:7px 9px;margin-top:4px}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:7px 0;cursor:pointer}
+.chk input{margin-top:4px;accent-color:var(--brand);flex:none}
+button{font:inherit;font-size:13px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 12px;border-radius:8px}
+button:hover:not(:disabled){border-color:var(--brand);color:var(--brand)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+button.primary:hover:not(:disabled){color:#fff;opacity:.9}
+button.small{padding:5px 10px;font-size:12px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.hint{font-size:12.5px;color:var(--muted);background:#f8fafc;border-left:3px solid var(--line);padding:8px 11px;margin-top:12px}
+.hint.warn{background:var(--warn-bg);border-color:#fcd34d;color:#92400e}
+.hint.bad{background:var(--bad-bg);border-color:#fca5a5;color:#7f1d1d}
+.bar{height:16px;background:var(--idle-bg);border-radius:20px;overflow:hidden;border:1px solid var(--line)}
+.bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,#0f766e,#22c55e);transition:width .3s}
+.ptop{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.pct{font-size:24px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums}
+.phase{font-size:13px;color:var(--muted)}
+.steps{margin:14px 0 0;padding:0;list-style:none}
+.steps li{display:flex;gap:9px;align-items:flex-start;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.steps li:last-child{border-bottom:0}
+.dot{width:16px;height:16px;border-radius:50%;flex:none;margin-top:3px;background:var(--idle-bg);border:2px solid var(--line)}
+.steps li.done .dot{background:var(--ok);border-color:var(--ok)}
+.steps li.warn .dot{background:#f59e0b;border-color:#f59e0b}
+.steps li.running .dot{background:var(--brand);border-color:var(--brand);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.sdetail{color:var(--muted);font-size:12px;display:block}
+.log{background:#0f172a;color:#cbd5e1;border-radius:8px;padding:10px 12px;font:12px/1.6 Consolas,monospace;
+ height:120px;overflow:auto;white-space:pre-wrap;margin-top:12px}
+.verdict{border-radius:10px;padding:13px 15px;font-size:16px;font-weight:700;margin-bottom:14px;border:1px solid}
+.verdict small{display:block;font-size:12.5px;font-weight:400;margin-top:4px}
+.verdict.ok{background:var(--ok-bg);color:var(--ok)}.verdict.warn{background:var(--warn-bg);color:var(--warn)}
+.verdict.bad{background:var(--bad-bg);color:var(--bad)}.verdict.idle{background:var(--idle-bg);color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;background:#fafafa;width:34%}
+table.grid th{width:auto;background:#f1f5f9}
+table.grid td{font-size:12.5px}
+ul.acts{padding-left:20px;margin:8px 0 0}ul.acts li{margin-bottom:5px}
+.empty{color:var(--muted);font-size:13px;padding:8px 0}
+footer{color:var(--muted);font-size:12px;text-align:center;margin:18px 0 6px}
+.admin-tip{background:#fef3c7;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.admin-tip.ok{background:#e8f6ec;border-color:#86efac;color:#15803d}
+.admin-tip b{font-weight:700}
+#smartRaw{background:#0f172a;color:#cbd5e1;border-radius:8px;padding:10px 12px;font:11.5px/1.5 Consolas,monospace;max-height:300px;overflow:auto;white-space:pre-wrap;margin-top:8px}
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.tier{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:12.5px}
+.tier b{display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:2px}
+.tier.ok{background:var(--ok-bg);color:var(--ok)}.tier.ok b{color:var(--ok)}
+.tier.warn{background:var(--warn-bg);color:var(--warn)}.tier.warn b{color:var(--warn)}
+.tier.bad{background:var(--bad-bg);color:var(--bad)}.tier.bad b{color:var(--bad)}
+.tier.idle{background:var(--idle-bg);color:var(--muted)}
+.nhint{font-size:11.5px;color:var(--muted);margin-top:3px}
+.term{border-bottom:1px dotted var(--brand);cursor:help;position:relative}
+.term:hover::after{content:attr(data-tip);position:absolute;left:0;top:105%;z-index:30;width:280px;
+ background:#0f172a;color:#e2e8f0;padding:9px 11px;border-radius:7px;font-size:12px;font-weight:400;
+ line-height:1.6;box-shadow:0 8px 24px rgba(0,0,0,.22);white-space:normal}
+.qrbox{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:12px;padding:12px;
+ border:1px solid var(--line);border-radius:10px;background:#fbfdfd}
+.qrbox .img{width:158px;height:158px;flex:none;background:#fff;padding:5px;border:1px solid var(--line);border-radius:8px}
+.qrbox .img svg{width:148px;height:148px;display:block}
+.qrbox .txt{flex:1;min-width:240px;font-size:12.5px;color:var(--muted)}
+.qrbox .txt b{color:var(--ink)}
+.multi{max-height:250px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#fff}
+.multi label{display:flex;gap:9px;align-items:flex-start;padding:6px 2px;border-bottom:1px dashed var(--line);font-size:12.5px;cursor:pointer}
+.multi label:last-child{border-bottom:0}
+.multi label.off{opacity:.55;cursor:not-allowed}
+.multi input{margin-top:4px;accent-color:var(--brand)}
+.multi .tag{font-size:11px;padding:1px 7px;border-radius:12px;background:var(--soft);color:var(--brand);white-space:nowrap}
+.multi .tag.warn{background:var(--warn-bg);color:var(--warn)}
+.batchitem{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:12.5px}
+.batchitem .st{font-size:11.5px;padding:2px 9px;border-radius:12px;background:var(--idle-bg);color:var(--muted);white-space:nowrap}
+.batchitem .st.ok{background:var(--ok-bg);color:var(--ok)}.batchitem .st.bad{background:var(--bad-bg);color:var(--bad)}
+.batchitem .st.run{background:var(--soft);color:var(--brand)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.stat b{display:block;font-size:19px;color:var(--brand);font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:12px}
+.gcard{border:1px solid var(--line);border-radius:10px;padding:11px 13px;background:#fff;font-size:12.5px}
+.gcard b{display:block;font-size:13.5px;color:var(--brand);margin-bottom:3px}
+.gcard .p{color:var(--ink);font-weight:600;margin-bottom:3px}
+.gcard .d{color:var(--muted)}
+.smart-table{font-size:12px;margin-top:8px}
+.smart-table th{width:auto;background:#f1f5f9}
+.smart-table tr.bad{background:var(--bad-bg);color:var(--bad)}
+.smart-table tr.warn{background:var(--warn-bg);color:var(--warn)}
+.smart-table code{font-size:11px}
+code{background:#f1f5f9;padding:1px 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>硬盘检测工作台 <span style="font-size:12px;color:var(--brand);font-weight:400">P1 / P2 + 盘贴二维码版</span></h1>
+    <p class="sub">自动调用 CrystalDiskInfo 9.9.5 与 CrystalDiskMark 引擎 DiskSpd · 本机离线运行 · 全程可看进度</p></div>
+  <div class="badges">
+    <span class="badge" id="bAdmin">权限检测中…</span>
+    <span class="badge" id="bTools">工具检测中…</span>
+    <span class="badge" id="bTray">托盘检测中…</span>
+    <span class="badge">离线 · 不上传数据</span>
+  </div>
+</header>
+<div id="adminTip" class="admin-tip" style="display:none"></div>
+
+<div class="tabs">
+  <button class="tab on" data-p="p1">① 单盘检测</button>
+  <button class="tab" data-p="p2">② 批量验货（多 SATA）</button>
+  <button class="tab" data-p="p3">③ 按序列号复查</button>
+  <button class="tab" data-p="p4">④ 台账与导出</button>
+  <button class="tab" data-p="p5">⑤ 新手术语</button>
+</div>
+
+<!-- ==================== 单盘检测 ==================== -->
+<div class="panel on" id="p1">
+<div class="cols">
+  <div>
+    <section class="card">
+      <h2>① 选择检测目标</h2>
+      <label class="f">目标盘符
+        <select id="drive"><option>正在扫描磁盘…</option></select>
+      </label>
+      <div class="btnrow"><button id="btnRefresh">重新扫描磁盘</button>
+        <button id="btnLink">USB 链路体检（只读）</button>
+        <button id="btnElevate" class="primary">以最高权限重启工作台</button></div>
+      <div class="btnrow">
+        <button id="btnCdi">以管理员打开 CrystalDiskInfo</button>
+        <button id="btnCdm">以管理员打开 CrystalDiskMark</button></div>
+      <div class="btnrow">
+        <button id="btnQuit">退出工作台服务</button>
+        <span class="hint">也可右键通知区域托盘图标退出；关闭本页前请先退出服务</span></div>
+      <div id="toolMsg" class="hint" style="display:none"></div>
+      <div id="diskInfo" class="hint">正在读取磁盘信息…</div>
+      <div id="linkMsg" class="hint" style="display:none;max-height:330px;overflow:auto"></div>
+    </section>
+
+    <section class="card">
+      <h2>② 检测设置（批量检测沿用这里的设置）</h2>
+      <label class="f">测试强度
+        <select id="preset">
+          <option value="512,3">快速 · 512MB / 每项 3 秒（推荐）</option>
+          <option value="1024,5">标准 · 1GiB / 每项 5 秒</option>
+          <option value="4096,8">完整 · 4GiB / 每项 8 秒</option>
+        </select>
+      </label>
+      <label class="f"><span class="term" data-tip="按型号 / 实际容量自动识别，手动输入后以你填的为准">标称容量（GB，用于识别扩容盘）</span>
+        <input type="number" id="nominal" placeholder="选择目标盘后自动带入，可手动修改">
+        <div class="nhint" id="nominalHint">按型号 / 实际容量自动识别</div>
+      </label>
+      <label class="f">连接方式（内置直连保持第一项，判读基准自动切换）
+        <select id="usb"><option value="">内置直连 SATA / NVMe（自动判读）</option>
+          <option>USB 3.0 5Gbps</option><option>USB 3.1/3.2 10Gbps</option><option>USB 2.0</option></select>
+      </label>
+      <label class="f"><span class="term" data-tip="64MiB 快；1GiB 更可靠；全盘会写满可用空间并逐块回读，耗时以小时计且明显消耗寿命">写入-回读校验档位</span>
+        <select id="verifyLevel">
+          <option value="64">标准 · 64 MiB（默认）</option>
+          <option value="1024">加强 · 1 GiB</option>
+          <option value="full">全盘 · 写满可用空间（危险，需二次确认）</option>
+        </select>
+      </label>
+      <label class="chk"><input type="checkbox" id="verify" checked> 执行写入-回读数据校验（查坏块 / 扩容盘）</label>
+      <label class="chk"><input type="checkbox" id="rand4k" checked> <span class="term" data-tip="QD32 / 4 线程，反映开机与启动软件的真实体验；约增加 10 秒">测 4K 随机读写（IOPS）</span></label>
+      <label class="f"><span class="term" data-tip="分块连续写入并强制 flush，观察 SLC 缓存耗尽后的掉速趋势；QLC 盘建议 2048 MB 以上">持续写入量（近缓外测试）</span>
+        <select id="sustained">
+          <option value="0">不测（默认，省时省寿命）</option>
+          <option value="2048">2 GiB · 快速看趋势</option>
+          <option value="8192">8 GiB · 更容易压出缓外速度</option>
+        </select>
+      </label>
+      <label class="chk" id="fullConfirmRow" style="display:none"><input type="checkbox" id="fullConfirm">
+        <span style="color:#b91c1c"><b>我已确认这是空盘 / 可清空的盘</b>，允许全盘写入校验（耗时可能数小时、显著消耗写入寿命）</span></label>
+      <label class="chk"><input type="checkbox" id="confirm"> 我确认所选盘没有重要资料，允许创建临时测试文件</label>
+      <div class="hint warn">检测会在所选盘写入测试文件，结束后自动删除。请勿对存有资料的盘执行；测速会少量消耗固态寿命，不要反复跑。<br>
+        <b>系统盘已解除禁测（2026-12-01）：</b>C 盘及与它同属一块物理磁盘的分区现在可以选、可以测，标记为「系统盘·谨慎」。<b>系统盘不允许跑「全盘写入校验」</b>（选了也会自动降为 1 GiB），避免写满系统盘把 Windows 写挂。</div>
+      <div class="btnrow">
+        <button id="btnPre">只读预检</button>
+        <button id="btnRun" class="primary">开始检测</button>
+      </div>
+      <div id="preMsg" class="hint" style="display:none"></div>
+    </section>
+  </div>
+
+  <div>
+    <section class="card">
+      <h2>③ 检测进度</h2>
+      <div class="ptop"><div><span class="pct" id="pct">0%</span> <span class="phase" id="phase">等待开始</span></div>
+        <span class="badge" id="state">空闲</span></div>
+      <div class="bar"><i id="barFill"></i></div>
+      <ul class="steps" id="steps"><li class="empty">尚未开始检测。点「只读预检」可先确认目标盘，不写任何数据。</li></ul>
+      <div class="log" id="log">就绪。
+提示：以管理员身份启动工作台可解锁完整 SMART 健康数据。</div>
+    </section>
+
+    <section class="card">
+      <h2>④ 检测结果</h2>
+      <div id="verdict" class="verdict idle">等待检测结果<small>完成检测后，这里会给出结论、指标表和行动清单。</small></div>
+      <div id="tiers" class="tiers" style="display:none"></div>
+      <table id="resultTable" style="display:none"><tbody id="resultBody"></tbody></table>
+      <div id="smartBox" style="display:none;margin-top:12px">
+        <button id="btnSmart" class="small">展开 SMART 原始信息（CrystalDiskInfo 导出）</button>
+        <pre id="smartRaw" style="display:none"></pre>
+      </div>
+      <div id="smartDetail" style="display:none"></div>
+      <h2 style="margin-top:16px">行动清单</h2>
+      <ul class="acts" id="actions"><li class="empty">暂无</li></ul>
+
+      <h2 style="margin-top:16px">盘贴二维码（手机一扫看结果）</h2>
+      <div id="qrBox" class="qrbox">
+        <div class="img" id="qrImg"><span class="empty" style="display:block;text-align:center;padding-top:60px">检测完成后生成</span></div>
+        <div class="txt" id="qrTxt"><b>二维码里是自包含文本</b>：型号、结论、容量、健康、通电时间 / 次数、主机写入量、顺序速度、校验结果与检测日期。<br>
+          不联网、不依赖本机服务，贴到盘体后手机一扫即可看到；详细版还会带上 4K、持续写入、序列号与报告文件名。<br>
+          <b style="color:#b45309">扫码软件：支付宝「扫一扫」或手机自带相机可直接显示全文；微信会提示「暂不支持展示」，点「复制文本内容」粘贴到聊天框即可看。</b><br>
+          <span style="color:#b45309">提示：二维码容量有限，装不下完整 HTML 报告，因此采用「关键数据摘要 + 报告编号」；完整报告用下面的打包按钮导出。</span></div>
+      </div>
+      <div class="btnrow">
+        <button id="btnQrMode" disabled>切换：简洁 / 详细二维码</button>
+        <button id="btnQrSvg" disabled>下载二维码 SVG</button>
+        <button id="btnLabel" disabled>打印 A4 盘贴标签</button>
+      </div>
+      <div class="btnrow">
+        <button id="btnReport" disabled>打开 / 下载报告</button>
+        <button id="btnPrint" disabled>打印报告</button>
+        <button id="btnVoucher" disabled>打印 A4 退换货凭证</button>
+        <button id="btnExport" disabled>打包下载全部资料（ZIP）</button>
+      </div>
+    </section>
+  </div>
+</div>
+</div>
+
+<!-- ==================== 批量验货 ==================== -->
+<div class="panel" id="p2">
+<div class="cols">
+  <div>
+    <section class="card">
+      <h2>批量检测（多块 SATA 同时接在主板上）</h2>
+      <p class="hint">勾选本次要验的盘，工作台会<b>按顺序逐块检测</b>：每块盘单独调用 CrystalDiskInfo 导出 SMART（串行，避免互相覆盖同一份 DiskInfo.txt），再逐盘单独测速，避免多盘并发争抢芯片组上行带宽导致速度失真。标称容量按每块盘型号自动识别。</p>
+      <div class="multi" id="multiList">正在扫描磁盘…</div>
+      <div class="btnrow">
+        <button id="btnMultiAll">全选可检测盘</button>
+        <button id="btnMultiNone">清空选择</button>
+        <button id="btnMultiRefresh">重新扫描</button>
+      </div>
+      <div class="hint warn">系统盘已解除禁测，列表中可勾选（标为「系统盘·谨慎」），但请只在这种情况勾它：这台电脑就是测试机、或 C 盘正是本次要验的那块盘。批量模式不执行全盘写入校验（会自动降为 1 GiB）。</div>
+      <div class="btnrow">
+        <button id="btnBatch" class="primary">开始批量检测</button>
+      </div>
+      <div id="batchMsg" class="hint" style="display:none"></div>
+    </section>
+    <section class="card">
+      <h2>交付物</h2>
+      <div class="btnrow">
+        <button id="btnLedgerBatch" disabled>打开 A4 可打印台账</button>
+        <button id="btnCsvBatch" disabled>下载 Excel 可打开的 CSV</button>
+        <button id="btnLabelBatch" disabled>打印全部盘贴二维码标签</button>
+        <button id="btnLedgerAll">查看全部历史台账</button>
+      </div>
+      <p class="hint">台账一页 A3 横向、表头跨页自动重复，含型号 / 序列号 / 容量 / 结论 / 通电 / 写入 / 速度 / 4K / 校验 / 报告文件。CSV 带 UTF-8 BOM，Excel 双击可直接打开。</p>
+    </section>
+  </div>
+  <div>
+    <section class="card">
+      <h2>批次进度</h2>
+      <div class="ptop"><div><span class="pct" id="bpct">0%</span> <span class="phase" id="bphase">等待开始</span></div>
+        <span class="badge" id="bstate">空闲</span></div>
+      <div class="bar"><i id="bbarFill"></i></div>
+      <div id="batchItems" style="margin-top:12px"><p class="empty">尚未开始批量检测。</p></div>
+      <div class="btnrow"><button id="btnBatchRefresh">刷新批次状态</button></div>
+    </section>
+    <section class="card">
+      <h2>多 SATA 接线提示</h2>
+      <p class="hint">主板上的 SATA 口可以直接接 2.5 吋 SATA SSD/HDD 验货；插拔建议断电操作，并确认电源 SATA 供电头够用。口位与数量以本机主板为准（可用主板手册或 HWiNFO 核对）。<br>
+        使用 PCIe / M.2 转 SATA 扩展卡时，多盘并行测速会受上行带宽限制（如 PCIe 3.0 x2 六口卡约 328 MB/s/盘），因此工作台采用<b>顺序单盘测速</b>，速度结果才可作为盘体判据。</p>
+    </section>
+  </div>
+</div>
+</div>
+
+<!-- ==================== 复查 ==================== -->
+<div class="panel" id="p3">
+  <section class="card">
+    <h2>按序列号复查（3 个月后重测，自动对比通电与写入增量）</h2>
+    <p class="hint">扫描本机 reports 目录里的全部检测数据，按 <b>SMART 序列号</b> 归集；读不到序列号时按「型号 + 容量」归集。每次检测都会自动写入台账，无需手工翻旧报告。</p>
+    <div class="btnrow"><button id="btnHistory">重新读取历史记录</button>
+      <button id="btnHistoryPage">打印最近一块盘的复查趋势报告</button></div>
+    <div id="historyMsg" class="hint" style="display:none"></div>
+    <div class="cards" id="historyCards"></div>
+    <table class="grid" id="historyTable" style="display:none"><thead><tr>
+      <th>型号 / 序列号</th><th>检测次数</th><th>首次</th><th>最近</th><th>通电增量</th><th>写入增量</th><th>最近结论</th><th>操作</th>
+      </tr></thead><tbody id="historyBody"></tbody></table>
+  </section>
+</div>
+
+<!-- ==================== 台账与导出 ==================== -->
+<div class="panel" id="p4">
+  <section class="card">
+    <h2>台账与导出</h2>
+    <div class="btnrow">
+      <button id="btnLedgerAll2" class="primary">打开全部历史 A4 台账</button>
+      <button id="btnCsvAll">下载全部历史 CSV</button>
+      <button id="btnLabelAll">打印全部历史盘贴标签</button>
+    </div>
+    <h3>单盘资料打包（需先在「单盘检测」完成一次检测）</h3>
+    <div class="btnrow"><button id="btnExport2" disabled>打包下载 ZIP</button></div>
+    <p class="hint">ZIP 内含 9 个文件：完整报告 HTML、A4 凭证、盘贴标签页、简洁 / 详细二维码 SVG、二维码原始文本、SMART 原文、结构化 JSON、使用说明。零依赖生成，不联网。</p>
+    <div id="exportMsg" class="hint" style="display:none"></div>
+  </section>
+</div>
+
+<!-- ==================== 术语 ==================== -->
+<div class="panel" id="p5">
+  <section class="card">
+    <h2>新手术语速查（界面里带虚线下划线的词也可以悬停查看）</h2>
+    <label class="f">搜索术语<input type="text" id="glossSearch" placeholder="例如：通电、4K、缓存、扩容盘"></label>
+    <div class="gloss" id="glossList"></div>
+  </section>
+</div>
+
+<footer>工作台基于官方绿色版工具，无需联网 · 检测数据仅保存在本机 reports 目录 · 判定标准见报告末尾 · 二维码内容为自包含文本，不上传任何数据</footer>
+</div>
+
+<script>
+var $ = function(id){ return document.getElementById(id); };
+var jobId=null, timer=null, batchId=null, batchTimer=null, qrMode='brief';
+var currentOpts=[], nominalTouched=false, glossary=[], lastResult=null;
+
+// 所有接口请求都带 X-WB-Client 头：后端据此拒绝跨站请求（表单与第三方页面加不了自定义头）
+function api(p,opt){
+  opt = opt || {};
+  opt.headers = opt.headers || {};
+  opt.headers['X-WB-Client'] = '1';
+  return fetch(p,opt).then(function(r){ return r.json(); });
+}
+function post(p,obj){ return api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj||{})}); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function setLog(lines){ var el=$('log'); el.textContent=(lines||[]).join('\n')||'就绪。'; el.scrollTop=el.scrollHeight; }
+function term(name,tip){ return tip?'<span class="term" data-tip="'+esc(tip)+'">'+esc(name)+'</span>':esc(name); }
+
+/* ---------- 页签 ---------- */
+var tabs=document.querySelectorAll('.tab');
+for(var i=0;i<tabs.length;i++) tabs[i].onclick=function(){
+  for(var j=0;j<tabs.length;j++) tabs[j].className='tab';
+  this.className='tab on';
+  var ps=document.querySelectorAll('.panel');
+  for(var k=0;k<ps.length;k++) ps[k].className='panel'+(ps[k].id===this.getAttribute('data-p')?' on':'');
+  if(this.getAttribute('data-p')==='p3') loadHistory();
+  if(this.getAttribute('data-p')==='p5' && !glossary.length) loadGlossary();
+};
+
+/* ---------- 环境 ---------- */
+function loadEnv(){
+  api('/api/env').then(function(e){
+    $('bAdmin').textContent=e.admin?'管理员 · 全功能':'普通权限 · SMART 受限';
+    $('bAdmin').className='badge '+(e.admin?'ok':'warn');
+    var t=e.tools||{};
+    $('bTools').textContent=(t.cdi&&t.cdm&&t.diskspd)?'检测工具全部就绪':'检测工具缺失';
+    $('bTools').className='badge '+((t.cdi&&t.cdm&&t.diskspd)?'ok':'warn');
+    $('bTray').textContent=e.features&&e.features.tray?'托盘运行中 · 可右键退出':'托盘关闭';
+    $('bTray').className='badge '+(e.features&&e.features.tray?'ok':'');
+    var tip=$('adminTip'); tip.style.display='flex'; tip.className='admin-tip'+(e.admin?' ok':'');
+    tip.innerHTML=e.admin
+      ? '<span><b>✓ 管理员模式</b> · CrystalDiskInfo 可静默导出完整 SMART，检测软件也以管理员权限打开。内置 SATA 直连盘按 300 / 200 MB/s 正常线判读。</span>'
+      : '<span><b>⚠ 当前是普通权限</b> · 速度、容量、坏块校验照常可用，但 SMART 读不到。点右侧按钮请求 UAC 提权。</span>'+
+        '<button id="btnTipElevate" class="small">一键提权重启</button>';
+    $('btnElevate').disabled=!!e.admin;
+    $('btnElevate').textContent=e.admin?'已是管理员权限':'以最高权限重启工作台';
+    var b=$('btnTipElevate'); if(b) b.onclick=elevate;
+  }).catch(function(){ $('bAdmin').textContent='服务连接失败'; });
+}
+function showToolMsg(text,warn){ var m=$('toolMsg'); m.style.display='block'; m.className='hint'+(warn?' warn':''); m.textContent=text; }
+function elevate(){
+  if(!confirm('将向 Windows 请求一次 UAC 提权。请在弹窗点「是」，管理员版工作台会自动打开（当前服务会先关闭释放端口）。继续？')) return;
+  post('/api/elevate',{}).then(function(r){
+    showToolMsg(r.message||r.error||'已提交',!!r.error);
+    if(r.ok) setLog(['已请求 UAC 提权，请在弹窗点「是」…','管理员版工作台将自动打开，本页稍后失效。']);
+  }).catch(function(e){ showToolMsg('提权请求失败：'+e.message,true); });
+}
+$('btnElevate').onclick=elevate;
+$('btnQuit').onclick=function(){
+  if(!confirm('确定退出工作台服务吗？正在进行的检测会被中断，托盘图标也会自动消失。')) return;
+  post('/api/shutdown',{}).then(function(){
+    showToolMsg('服务已退出。下次双击桌面「SSD验货工作台」即可重新启动。');
+    setLog(['工作台服务已停止，可关闭本页。']);
+  }).catch(function(){ showToolMsg('已发出退出请求（服务关闭后连接会断开，属正常现象）。'); });
+};
+
+/* ---------- 磁盘列表（单盘下拉 + 批量多选共用） ---------- */
+function loadDisks(force){
+  return api('/api/disks'+(force?'?refresh=1':'')).then(function(d){
+    var sel=$('drive'), list=d.disks||[], opts=[];
+    var sysL=String(d.sysDrive||'C').toUpperCase(), prot=d.protected||[];
+    list.forEach(function(disk){
+      (disk.volumes||[]).forEach(function(v){
+        var L=String(v.letter).toUpperCase();
+        var isSys=!!(v.sysVol||v.protected||disk.protected||disk.sysDiskFlag||L===sysL);
+        var blocked=false;
+        var txt=L+': · '+(disk.model||'未知')+' · '+v.sizeGB+'GB · '+(disk.bus||disk.media||'')+
+          (disk.usb?' [USB]':' [内置直连]')+(isSys?' [系统盘 · 检测有风险]':'');
+        var pr=disk.usb?90:(disk.media==='SSD'?70:50);
+        opts.push({v:L+':',t:txt,usb:disk.usb,blocked:blocked,isSys:isSys,disk:disk,vol:v,pr:pr,
+          nominalGB:disk.nominalGB||0,nominalSource:disk.nominalSource||'none'});
+      });
+    });
+    currentOpts=opts;
+    opts.sort(function(a,b){return b.pr-a.pr;});
+    if(!opts.length){
+      sel.innerHTML='<option value="">未发现可用盘符</option>';
+      $('multiList').innerHTML='<p class="empty">未发现带盘符的磁盘。</p>';
+      $('diskInfo').textContent='未发现带盘符的磁盘。接好硬盘后点「重新扫描磁盘」。';
+      $('btnRun').disabled=true; return;
+    }
+    sel.innerHTML=opts.map(function(o){
+      return '<option value="'+o.v+'"'+(o.blocked?' disabled':'')+'>'+esc(o.t)+'</option>';
+    }).join('');
+    $('multiList').innerHTML=opts.map(function(o,idx){
+      return '<label'+(o.blocked?' class="off"':'')+'><input type="checkbox" data-i="'+idx+'"'+(o.blocked?' disabled':'')+'>'+
+        '<span><b>'+esc(o.v)+'</b> · '+esc(o.disk.model||'未知')+' · '+esc(o.vol.sizeGB)+'GB · '+
+        esc(o.disk.bus||'—')+(o.disk.usb?' [USB]':' [内置直连]')+'</span>'+
+        '<span class="tag'+(o.isSys?' warn':'')+'">'+(o.isSys?'系统盘·谨慎':'可检测')+'</span></label>';
+    }).join('');
+    var allowed=opts.filter(function(o){return !o.blocked;});
+    if(!allowed.length){
+      $('diskInfo').innerHTML='<b style="color:#b91c1c">当前只有受保护的磁盘（系统盘 / 工作台所在盘），没有可检测的盘。</b>'+
+        '<br>请插入待检测的固态，然后点「重新扫描磁盘」。';
+      $('btnRun').disabled=true; return;
+    }
+    $('btnRun').disabled=false;
+    var prev=sel.value, chosen=opts.filter(function(x){return x.v===prev&&!x.blocked;})[0]||allowed[0];
+    sel.value=chosen.v; showDisk(chosen,list); fillNominal(chosen);
+    sel.onchange=function(){
+      var o=opts.filter(function(x){return x.v===sel.value;})[0];
+      if(!o) return; showDisk(o,list); fillNominal(o);
+      if(o.usb) checkLink(); else $('linkMsg').style.display='none';
+    };
+    if(chosen.usb) checkLink(); else $('linkMsg').style.display='none';
+    $('diskInfo').innerHTML+='<br>已自动选中 <b>'+esc(chosen.v)+'</b>（'+
+      (chosen.usb?'USB 外接盘':'内置直连 '+(chosen.disk.bus||'')+' 盘')+'）。如需改选请用上方下拉框。'+
+      '<br><span style="color:#b45309">系统盘已解除禁测：C 盘及其所在物理盘的分区可以选、可以测，标签为「系统盘·谨慎」。后端仍会拒绝系统盘上的「全盘写入校验」（自动降为 1 GiB）。</span>';
+  }).catch(function(e){ $('diskInfo').textContent='磁盘扫描失败：'+e.message; });
+}
+function fillNominal(o){
+  if(nominalTouched) return;
+  $('nominal').value=o.nominalGB||'';
+  var src=({model:'按型号自动识别',inferred:'按容量推测',none:'未能识别'})[o.nominalSource]||'未识别';
+  $('nominalHint').textContent=o.nominalGB?('已自动带入标称容量 '+o.nominalGB+' GB（'+src+'），可手动修改'):'未识别到标称容量，建议对照盘体标签手动填写';
+}
+function showDisk(o,list){
+  if(!o) return;
+  var d=o.disk,v=o.vol;
+  $('diskInfo').innerHTML='<b>'+esc(d.model)+'</b><br>接口 '+esc(d.bus||'—')+' · 容量 '+v.sizeGB+' GB · 可用 '+v.freeGB+
+    ' GB · 状态 '+esc(d.health||'—')+(d.usb?' · <b>USB 外接</b>':' · <b>内置直连</b>')+
+    (o.isSys?' · <b style="color:#b91c1c">系统盘：检测会写入临时文件，请先确认这是测试机、盘内无重要资料</b>':' · <b style="color:#15803d">可检测</b>')+
+    '<br>速度判读基准：'+(d.usb?'USB 外接 读 200 / 写 150 MB/s':
+      (String(d.bus||'').toUpperCase()==='NVME'?'内置 NVMe 读 1000 / 写 800 MB/s':'内置 SATA III 读 300 / 写 200 MB/s 为正常（良好 450–560）'))+
+    '<br>当前在线磁盘：'+list.length+' 块（其中系统盘 '+currentOpts.filter(function(x){return x.isSys;}).length+' 个盘符）';
+}
+$('btnRefresh').onclick=function(){ loadDisks(true); };
+$('btnMultiRefresh').onclick=function(){ loadDisks(true); };
+$('nominal').addEventListener('input',function(){
+  nominalTouched=true; $('nominalHint').textContent='已改为手动填写，本次检测按你输入的值判定';
+});
+$('verifyLevel').onchange=function(){ $('fullConfirmRow').style.display=this.value==='full'?'flex':'none'; };
+
+var linkBusy=false;
+function checkLink(force){
+  if(linkBusy) return;
+  var m=$('linkMsg'); m.style.display='block'; m.className='hint';
+  m.textContent='正在回溯 USB 设备链路…（只读，不写盘；首次约需 20 秒，之后秒出）';
+  if(!$('drive').value){ m.textContent='请先选择盘符'; return; }
+  linkBusy=true; $('btnLink').disabled=true;
+  var done=function(){ linkBusy=false; $('btnLink').disabled=false; };
+  api('/api/link?drive='+encodeURIComponent($('drive').value)+(force?'&refresh=1':'')).then(function(r){
+    done();
+    if(r.error){ m.className='hint warn'; m.textContent='链路体检失败：'+r.error; return; }
+    var good=(r.level==='ok'||r.level==='direct');
+    m.className='hint '+(good?'':'warn');
+    var chain=(r.chain||[]).map(function(x){
+      return x.level+'. '+esc(x.name)+(x.desc?' <b>['+esc(x.desc)+']</b>':'')+' <span style="color:#94a3b8">'+esc(x.class)+'</span>';
+    }).join('<br>');
+    m.innerHTML='<b>'+esc(r.title)+'</b><br>协议 '+esc(r.protocol)+
+      (r.bridge?' · 桥接芯片 '+esc(r.bridge):'')+' · 根集线器 '+esc(r.rootHub||'—')+
+      '<br>卷标 '+esc((r.volume&&r.volume.label)||'无')+' / '+esc((r.volume&&r.volume.fs)||'—')+
+      ' · 已用 '+esc((r.volume&&r.volume.usedGB)||'—')+' GB'+
+      '<br><br><b>设备链路（从盘到主板）</b><br>'+chain+
+      '<br><br><b>建议</b><br>'+(r.advice||[]).map(function(a){return '· '+esc(a);}).join('<br>');
+  }).catch(function(e){ done(); m.className='hint warn'; m.textContent='链路体检失败：'+e.message; });
+}
+$('btnLink').onclick=function(){ checkLink(true); };
+
+/* ---------- 设置汇总 ---------- */
+function currentCfg(drive){
+  var pv=$('preset').value.split(',');
+  return {drive:drive||'',sizeMB:Number(pv[0]),seconds:Number(pv[1]),
+    nominalGB:drive?(Number($('nominal').value)||0):0,usbMode:$('usb').value,
+    verify:$('verify').checked,verifyLevel:$('verifyLevel').value,
+    rand4k:$('rand4k').checked,sustainedMB:Number($('sustained').value)||0,
+    fullConfirm:!!($('fullConfirm')&&$('fullConfirm').checked)};
+}
+function precheck(){
+  var m=$('preMsg'); m.style.display='block'; m.textContent='正在只读预检…';
+  post('/api/precheck',{drive:$('drive').value,nominalGB:$('nominal').value}).then(function(r){
+    var ok=!!(r.found&&r.allowed&&r.writable);
+    m.className='hint '+(ok?'':'warn');
+    m.textContent=ok
+      ?('预检通过：'+r.target.disk.model+' / '+$('drive').value+' / 可用 '+r.target.volume.freeGB+
+        ' GB / 写保护检查通过 / 标称 '+(r.nominalGB||'未识别')+' GB。此步骤未写入任何数据，点「开始检测」才会写临时文件。')
+      :('不可检测：'+(r.reason||r.message));
+    $('btnRun').disabled=!ok;
+  }).catch(function(e){ m.textContent='预检失败：'+e.message; });
+}
+$('btnPre').onclick=precheck;
+
+/* ---------- 单盘检测 ---------- */
+function start(){
+  if(!$('confirm').checked){ alert('请先勾选确认：所选盘没有重要资料，允许写入临时测试文件。'); return; }
+  if(!$('drive').value){ alert('请先选择目标盘符。'); return; }
+  var picked=currentOpts.filter(function(x){return x.v===$('drive').value;})[0];
+  if(picked&&picked.blocked){
+    alert('写保护：'+$('drive').value+' 是系统盘或与系统盘同属一块物理磁盘，禁止写入测试文件。'); return;
+  }
+  var cfg=currentCfg($('drive').value);
+  if(cfg.verifyLevel==='full'){
+    if(!$('fullConfirm').checked){ alert('全盘写入校验需要勾选下方的二次确认。'); return; }
+    if(!confirm('全盘校验会写入并回读整块盘的可用空间（可能数小时、显著消耗写入寿命），且只可用于空盘。确定继续？')) return;
+  }
+  $('btnRun').disabled=true; $('btnRun').textContent='检测中…';
+  $('steps').innerHTML=''; $('verdict').className='verdict idle';
+  $('verdict').innerHTML='检测进行中…<small>进度和日志会实时更新，请勿拔出硬盘。</small>';
+  $('resultTable').style.display='none'; $('actions').innerHTML='<li class="empty">检测完成后生成</li>';
+  $('tiers').style.display='none'; $('tiers').innerHTML='';
+  $('smartDetail').style.display='none';
+  ['btnReport','btnPrint','btnVoucher','btnExport','btnExport2','btnQrMode','btnQrSvg','btnLabel'].forEach(function(id){ $(id).disabled=true; });
+  $('qrImg').innerHTML='<span class="empty" style="display:block;text-align:center;padding-top:60px">检测中…</span>';
+  post('/api/run',cfg).then(function(r){
+    if(r.error) throw new Error(r.error);
+    jobId=r.jobId; clearInterval(timer); timer=setInterval(poll,350); poll();
+  }).catch(function(e){ alert('启动失败：'+e.message); $('btnRun').disabled=false; $('btnRun').textContent='开始检测'; });
+}
+$('btnRun').onclick=start;
+
+function poll(){
+  if(!jobId) return;
+  api('/api/status?id='+jobId).then(function(s){
+    $('pct').textContent=s.percent+'%'; $('barFill').style.width=s.percent+'%';
+    $('phase').textContent=s.phase||'—';
+    $('state').textContent=({running:'检测中',done:'已完成',failed:'失败'}[s.state]||s.state);
+    $('state').className='badge '+({done:'ok',failed:'warn',running:''}[s.state]||'');
+    $('steps').innerHTML=(s.steps||[]).map(function(x){
+      return '<li class="'+x.status+'"><span class="dot"></span><span>'+esc(x.name)+
+        (x.detail?'<span class="sdetail">'+esc(x.detail)+'</span>':'')+'</span></li>';
+    }).join('')||'<li class="empty">准备中…</li>';
+    setLog(s.logs);
+    if(s.state==='done'||s.state==='failed'){
+      clearInterval(timer); timer=null;
+      $('btnRun').disabled=false; $('btnRun').textContent='开始检测';
+      if(s.state==='failed'){ $('verdict').className='verdict bad'; $('verdict').innerHTML='检测失败<small>'+esc(s.error||'未知错误')+'</small>'; return; }
+      lastResult=s.result; showResult(s.result); enableOutputs(); loadQr();
+    }
+  }).catch(function(e){ setLog(['状态读取失败：'+e.message]); });
+}
+function enableOutputs(){
+  ['btnReport','btnPrint','btnVoucher','btnExport','btnExport2','btnQrMode','btnQrSvg','btnLabel'].forEach(function(id){ $(id).disabled=false; });
+}
+function showResult(r){
+  var v=r.verdict||{level:'idle',title:'检测完成',summary:'',actions:[]};
+  $('verdict').className='verdict '+v.level;
+  $('verdict').innerHTML=esc(v.title)+
+    (v.categoryLabel?' <span style="font-size:12px;border:1px solid currentColor;border-radius:14px;padding:1px 9px">'+esc(v.categoryLabel)+'</span>':'')+
+    '<small>'+esc(v.summary)+'</small>';
+  var tiers=v.tiers||[];
+  $('tiers').style.display=tiers.length?'grid':'none';
+  $('tiers').innerHTML=tiers.map(function(t){ return '<div class="tier '+t.level+'"><b>'+esc(t.label)+'</b>'+esc(t.value)+'</div>'; }).join('');
+  var c=(r.cdi&&r.cdi.ok&&r.cdi.data)||{}, b=r.bench||{}, cap=r.capacity||{}, ev=v.evidence||{};
+  var rows=[
+    ['目标盘',(r.device?r.device.model:'—')+' / '+(r.cfg?r.cfg.drive:'—')],
+    ['接口 / 总线',r.device?r.device.bus:'—'],
+    [term('健康状态','SMART 是硬盘固件自己记录的健康档案，软件只能读、不能改'),c.health||(r.smart&&!r.smart.error?'系统 SMART 已读取':'未读取（需管理员 / 硬盘盒透传）')],
+    ['温度',c.temp?c.temp+' ℃':(r.smart&&r.smart.temp?r.smart.temp+' ℃':'—')],
+    [term('通电时间 / 次数','全新盘通常只有几小时到几十小时；数值大说明上过机'),(c.hours||'—')+' h / '+(c.count||'—')+' 次'],
+    [term('主机写入量','电脑往盘里累计写了多少 GB，是判断新旧最直接的证据'),c.writes?c.writes+' GB':'—'],
+    [term('剩余寿命','厂商估算的剩余寿命百分比，低于 90% 说明已被明显消耗'),c.life?c.life+' %':'—'],
+    ['顺序读',b.read&&!b.read.error?b.read.readMBs+' MB/s':'—'],
+    ['顺序写',b.write&&!b.write.error?b.write.writeMBs+' MB/s':'—'],
+    [term('4K 随机读 / 写 IOPS','小文件随机读写能力，决定开机和启动软件卡不卡'),
+      (b.randRead&&!b.randRead.error?b.randRead.iops:'—')+' / '+(b.randWrite&&!b.randWrite.error?b.randWrite.iops:'—')],
+    [term('持续写入（近缓外）','连续写入观察 SLC 缓存耗尽后的掉速；QLC 盘可能掉得很明显'),
+      (b.sustained&&!b.sustained.error?b.sustained.firstMBs+' → '+b.sustained.lastMBs+' MB/s（掉速 '+b.sustained.dropPct+'%）':'未测')],
+    [term('认到容量 / 标称','约 93% 属厂商十进制与 Windows 二进制换算，不是缩水'),cap.actualGB+' GB / '+(cap.nominalGB?cap.nominalGB+' GB':'未填')],
+    ['结论分类',v.categoryLabel||'—'],
+    ['写入-回读校验',r.verify?(r.verify.ok?'通过（'+r.verify.verifiedMB+' MB，坏块 0）':'未通过，坏块 '+r.verify.badBlocks):'未执行'],
+    ['报告文件',r.reportFile?r.reportFile.split('\\').pop():'—'],
+    ['速度判读基准',v.basis||'—'],
+    ['SMART 目标盘定位',r.cdi&&r.cdi.ok?(r.cdi.matched?'已按盘符 / 型号定位':'未定位，数值可能属于其他盘'):'—']
+  ];
+  $('resultBody').innerHTML=rows.map(function(x){return '<tr><th>'+x[0]+'</th><td>'+esc(x[1])+'</td></tr>';}).join('');
+  $('resultTable').style.display='';
+  $('actions').innerHTML=(v.actions||[]).map(function(x){return '<li>'+esc(x)+'</li>';}).join('')||'<li class="empty">无</li>';
+  var sec=c.section||'';
+  $('smartBox').style.display=sec?'':'none';
+  $('smartRaw').textContent=sec; $('smartRaw').style.display='none';
+  $('btnSmart').textContent='展开 SMART 原始信息（CrystalDiskInfo 导出）';
+  // SMART 明细表（红黄绿）
+  var attrs=r.augment&&r.augment.smartRows||[];
+  if(attrs.length){
+    $('smartDetail').style.display='block';
+    $('smartDetail').innerHTML='<h3>SMART 明细表（中文对照 · 红黄绿标注）</h3>'+
+      '<table class="smart-table"><tr><th>ID</th><th>属性</th><th>原始值</th><th>十进制</th><th>说明</th></tr>'+
+      attrs.map(function(a){return '<tr class="'+a.level+'"><td>'+esc(a.id)+'</td><td>'+esc(a.name||a.label)+
+        '</td><td><code>'+esc(a.raw)+'</code></td><td>'+a.dec+'</td><td>'+esc(a.label)+'：'+esc(a.note)+'</td></tr>';}).join('')+
+      '</table><p class="nhint">红色 = 盘体缺陷 / 寿命明显消耗；黄色 = 使用痕迹或需关注；灰色 = 正常或仅供参考。</p>';
+  }
+}
+$('btnSmart').onclick=function(){
+  var p=$('smartRaw'),show=(p.style.display==='none');
+  p.style.display=show?'block':'none';
+  $('btnSmart').textContent=show?'收起 SMART 原始信息':'展开 SMART 原始信息（CrystalDiskInfo 导出）';
+};
+
+/* ---------- 二维码 ---------- */
+function loadQr(){
+  if(!jobId) return;
+  api('/api/qr?id='+jobId+'&mode='+qrMode).then(function(q){
+    $('qrImg').innerHTML=q.svg;
+    $('qrTxt').innerHTML='<b>'+(qrMode==='brief'?'简洁版':'详细版')+'二维码</b> · '+q.modules+'×'+q.modules+
+      ' 模块 / Version '+q.version+' / '+q.bytes+' 字节（UTF-8 自包含文本）<br>'+
+      '<b>扫码看到的内容：</b><br>'+esc(q.text.replace(/^\uFEFF/,'').split('\n').slice(0,8).join('　｜　'))+' …<br>'+
+      '<span style="color:#b45309">贴盘建议：A4 标签页 100% 原尺寸黑白打印，二维码 ≥25mm 见方；'+
+      '标签右侧同时印有人眼可读摘要，扫码失败也能核对。详细版模块更多，建议 ≥35mm。</span><br>'+
+      '<span style="color:#b45309">扫码：支付宝 / 手机相机直接显示；微信提示不支持时点「复制文本内容」再粘贴查看。</span>';
+  }).catch(function(e){ $('qrImg').innerHTML='<span class="empty">二维码生成失败：'+esc(e.message)+'</span>'; });
+}
+$('btnQrMode').onclick=function(){ qrMode=qrMode==='brief'?'full':'brief'; loadQr(); };
+$('btnQrSvg').onclick=function(){ if(jobId) window.open('/api/qr?id='+jobId+'&mode='+qrMode+'&format=svg','_blank'); };
+$('btnLabel').onclick=function(){ if(jobId) window.open('/api/label?id='+jobId,'_blank'); };
+$('btnReport').onclick=function(){
+  if(!jobId) return;
+  fetch('/api/report?id='+jobId,{headers:{'X-WB-Client':'1'}}).then(function(r){return r.text();}).then(function(h){
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff',h],{type:'text/html;charset=utf-8'}));
+    a.download='硬盘检测报告-'+new Date().toISOString().slice(0,10)+'.html';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    window.open('/api/report?id='+jobId,'_blank');
+  });
+};
+$('btnPrint').onclick=function(){ if(!jobId) return; var w=window.open('/api/report?id='+jobId,'_blank'); if(w) w.addEventListener('load',function(){ w.print(); }); };
+$('btnVoucher').onclick=function(){ if(jobId) window.open('/api/voucher?id='+jobId,'_blank'); };
+function doExport(){
+  if(!jobId) return;
+  $('exportMsg').style.display='block'; $('exportMsg').className='hint';
+  $('exportMsg').textContent='正在打包（报告 + 凭证 + 标签 + 二维码 + SMART 原文）…';
+  window.location.href='/api/export?id='+jobId;
+  setTimeout(function(){ $('exportMsg').textContent='打包完成，浏览器已开始下载 ZIP。'; },1200);
+}
+$('btnExport').onclick=doExport; $('btnExport2').onclick=doExport;
+function openTool(tool){
+  post('/api/open',{tool:tool}).then(function(r){
+    showToolMsg(r.message||r.error||'已提交',!!r.error);
+    if(r.ok) setLog(['['+new Date().toLocaleTimeString('zh-CN',{hour12:false})+'] '+(r.message||'已打开')]);
+  }).catch(function(e){ showToolMsg('打开失败：'+e.message,true); });
+}
+$('btnCdi').onclick=function(){ openTool('cdi'); };
+$('btnCdm').onclick=function(){ openTool('cdm'); };
+
+/* ---------- 批量检测 ---------- */
+function selectedDrives(){
+  var boxes=document.querySelectorAll('#multiList input[type=checkbox]');
+  var out=[];
+  for(var i=0;i<boxes.length;i++) if(boxes[i].checked&&!boxes[i].disabled) out.push(boxes[i].parentNode.querySelector('b').textContent);
+  return out;
+}
+$('btnMultiAll').onclick=function(){
+  var boxes=document.querySelectorAll('#multiList input[type=checkbox]');
+  for(var i=0;i<boxes.length;i++) if(!boxes[i].disabled) boxes[i].checked=true;
+};
+$('btnMultiNone').onclick=function(){
+  var boxes=document.querySelectorAll('#multiList input[type=checkbox]');
+  for(var i=0;i<boxes.length;i++) boxes[i].checked=false;
+};
+$('btnBatch').onclick=function(){
+  var drives=selectedDrives();
+  if(!drives.length){ alert('请先在左侧勾选至少一块待检测的盘。'); return; }
+  if(!$('confirm').checked){ alert('请先到「单盘检测」页勾选：所选盘没有重要资料，允许写入临时测试文件（批量检测沿用该确认）。'); return; }
+  if(!confirm('将依次检测 '+drives.length+' 块盘：'+drives.join('、')+'\n\n设置沿用「单盘检测」页；全盘写入校验在批量下会自动降为 1 GiB。确定开始？')) return;
+  var cfg=currentCfg(null); delete cfg.drive; delete cfg.fullConfirm;
+  var m=$('batchMsg'); m.style.display='block'; m.className='hint'; m.textContent='正在创建批次…';
+  post('/api/batch',{drives:drives,cfg:cfg}).then(function(r){
+    if(r.error) throw new Error(r.error);
+    batchId=r.batchId; m.textContent='已创建批次 '+batchId+'，共 '+r.count+' 块盘，按顺序逐个检测中…';
+    ['btnLedgerBatch','btnCsvBatch','btnLabelBatch'].forEach(function(id){ $(id).disabled=false; });
+    clearInterval(batchTimer); batchTimer=setInterval(pollBatch,900); pollBatch();
+  }).catch(function(e){ m.className='hint warn'; m.textContent='批次创建失败：'+e.message; });
+};
+$('btnBatchRefresh').onclick=function(){ if(batchId) pollBatch(); };
+function pollBatch(){
+  if(!batchId) return;
+  api('/api/batch/status?id='+batchId).then(function(b){
+    if(b.error) return;
+    $('bpct').textContent=b.percent+'%'; $('bbarFill').style.width=b.percent+'%';
+    $('bphase').textContent=b.phase||'—';
+    $('bstate').textContent=({running:'检测中',done:'已完成',failed:'失败'}[b.state]||b.state);
+    $('bstate').className='badge '+({done:'ok',failed:'warn',running:''}[b.state]||'');
+    $('batchItems').innerHTML=b.items.map(function(it){
+      var st=it.state, cls=st==='done'?'ok':st==='failed'||st==='skipped'?'bad':st==='running'?'run':'';
+      var txt=({pending:'排队中',running:'检测中',done:'完成',failed:'失败',skipped:'已跳过'}[st]||st);
+      return '<div class="batchitem"><div><b>'+esc(it.drive)+'</b> · '+
+        esc(it.summary?it.summary.model:'—')+'<br><span class="nhint">'+
+        (it.summary?esc(it.summary.category)+' · '+esc(it.summary.title):esc(it.error||'等待开始'))+'</span></div>'+
+        '<span class="st '+cls+'">'+txt+'</span></div>';
+    }).join('');
+    if(b.state==='done'||b.state==='failed'){
+      clearInterval(batchTimer); batchTimer=null;
+      $('batchMsg').className='hint'; $('batchMsg').textContent='批次 '+batchId+' 已完成。可导出 A4 台账 / CSV / 全部盘贴标签。';
+    }
+  }).catch(function(e){ $('batchMsg').textContent='状态读取失败：'+e.message; });
+}
+$('btnLedgerBatch').onclick=function(){ if(batchId) window.open('/api/ledger?batchId='+batchId,'_blank'); };
+$('btnCsvBatch').onclick=function(){ if(batchId) window.location.href='/api/ledger?format=csv&batchId='+batchId; };
+$('btnLabelBatch').onclick=function(){ if(batchId) window.open('/api/label?batchId='+batchId,'_blank'); };
+$('btnLedgerAll').onclick=function(){ window.open('/api/ledger','_blank'); };
+$('btnLedgerAll2').onclick=function(){ window.open('/api/ledger','_blank'); };
+$('btnCsvAll').onclick=function(){ window.location.href='/api/ledger?format=csv'; };
+$('btnLabelAll').onclick=function(){ window.open('/api/label?all=1','_blank'); };
+
+/* ---------- 复查 ---------- */
+function loadHistory(){
+  api('/api/history').then(function(h){
+    $('historyMsg').style.display='block'; $('historyMsg').className='hint';
+    $('historyMsg').textContent='共 '+h.total+' 次检测记录，归集为 '+h.groups.length+' 块盘。';
+    var cards=h.groups.slice(0,6).map(function(g){
+      return '<div class="stat"><span>'+esc(g.model)+'</span><b>'+g.times+' 次</b>'+
+        '<span>通电 +'+(g.deltaHours===null?'—':g.deltaHours+' h')+' · 写入 +'+
+        (g.deltaWrites===null?'—':g.deltaWrites+' GB')+'</span></div>';
+    }).join('');
+    $('historyCards').innerHTML=cards||'<p class="empty">暂无历史检测记录，完成一次检测后这里会自动出现。</p>';
+    $('historyTable').style.display=h.groups.length?'':'none';
+    $('historyBody').innerHTML=h.groups.map(function(g){
+      return '<tr><td><b>'+esc(g.model)+'</b><br><span class="nhint">'+
+        (g.keyType==='serial'?esc(g.serial):'序列号未读到 · 按型号归集')+'</span></td><td>'+g.times+'</td><td>'+
+        esc(String(g.first).replace('T',' ').slice(0,16))+'</td><td>'+esc(String(g.last).replace('T',' ').slice(0,16))+'</td><td>'+
+        (g.deltaHours===null?'—':'+'+g.deltaHours+' h')+'</td><td>'+(g.deltaWrites===null?'—':'+'+g.deltaWrites+' GB')+'</td><td>'+
+        esc(g.lastCategory)+'</td><td><button class="small" onclick="window.open(\'/api/history?page=1&key='+
+        encodeURIComponent(g.key)+'\',\'_blank\')">趋势 / 打印</button></td></tr>';
+    }).join('');
+  }).catch(function(e){ $('historyMsg').textContent='读取失败：'+e.message; });
+}
+$('btnHistory').onclick=loadHistory;
+$('btnHistoryPage').onclick=function(){ window.open('/api/history?page=1','_blank'); };
+
+/* ---------- 术语 ---------- */
+function loadGlossary(){
+  api('/api/glossary').then(function(g){
+    glossary=g.items||[]; renderGlossary('');
+  }).catch(function(){ $('glossList').innerHTML='<p class="empty">术语表读取失败。</p>'; });
+}
+function renderGlossary(kw){
+  kw=String(kw||'').trim().toLowerCase();
+  var list=glossary.filter(function(x){ return !kw||(x.term+x.plain+x.detail).toLowerCase().indexOf(kw)>=0; });
+  $('glossList').innerHTML=list.map(function(x){
+    return '<div class="gcard"><b>'+esc(x.term)+'</b><div class="p">'+esc(x.plain)+'</div><div class="d">'+esc(x.detail)+'</div></div>';
+  }).join('')||'<p class="empty">没有匹配的术语。</p>';
+}
+$('glossSearch').addEventListener('input',function(){ if(!glossary.length) loadGlossary(); else renderGlossary(this.value); });
+
+/* ---------- 启动 ---------- */
+loadEnv(); loadDisks(); loadGlossary();
+</script>
+</body>
+</html>

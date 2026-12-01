@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<title>SSD 验货工作台 · 换电脑使用说明</title>
+<style>
+@page{size:A4;margin:16mm}
+*{box-sizing:border-box}
+body{font:14px/1.7 "Microsoft YaHei","SimSun",sans-serif;color:#1f2937;max-width:860px;margin:0 auto;padding:24px}
+h1{font-size:22px;color:#0f172a;border-bottom:3px solid #2563eb;padding-bottom:10px;margin:0 0 6px}
+h2{font-size:17px;color:#1d4ed8;margin:26px 0 8px;border-left:4px solid #2563eb;padding-left:10px}
+h3{font-size:15px;margin:16px 0 6px}
+p{margin:8px 0}
+.lead{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px 16px;margin:14px 0}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:13px}
+th,td{border:1px solid #cbd5e1;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#f1f5f9;width:28%}
+code{background:#f1f5f9;padding:1px 5px;border-radius:3px;font:12.5px Consolas,monospace;word-break:break-all}
+ol,ul{padding-left:22px;margin:8px 0}li{margin:5px 0}
+.warn{background:#fffbeb;border-left:4px solid #f59e0b;padding:10px 14px;margin:12px 0}
+.ok{background:#f0fdf4;border-left:4px solid #16a34a;padding:10px 14px;margin:12px 0}
+.small{font-size:12px;color:#64748b}
+.noprint{text-align:center;margin:22px 0 0}
+.noprint button{font:14px "Microsoft YaHei";padding:7px 20px;cursor:pointer}
+@media print{.noprint{display:none}body{padding:0}}
+</style></head><body>
+
+<h1>SSD 验货工作台 · 换电脑使用说明</h1>
+<p class="small">版本指纹 {{VERSION}} ｜ 打包日期 {{DATE}} ｜ 单文件绿色版，离线可用 ｜ 安装目录只允许管理员写入</p>
+
+<div class="lead"><b>一句话：只要把这 1 个 <code>SSD验货工作台.exe</code> 拷到另一台电脑，双击、点「是」，就能用。</b><br>
+不用安装 Node、不用装 CrystalDiskInfo / CrystalDiskMark、不用联网、不用带任何配套文件。Node 运行时、两个检测工具、DiskSpd 测速引擎、工作台界面全都在这一个 exe 里。</div>
+
+<h2>一、目标电脑需要满足什么</h2>
+<table>
+<tr><th>操作系统</th><td>64 位 Windows 10 / 11（或 64 位 Windows Server）。<b>32 位系统不行</b>（内置 Node 运行时是 64 位）。</td></tr>
+<tr><th>账号权限</th><td>需要能<b>通过 UAC 提权</b>：家庭电脑一般是管理员，双击后点「是」即可；公司电脑若为标准用户，需输入管理员密码。不提权则读不到 SMART 详细项。</td></tr>
+<tr><th>系统组件</th><td>PowerShell 5.1、.NET Framework 4.x（Win10/11 自带），无需另行安装。</td></tr>
+<tr><th>磁盘空间</th><td>exe 本体约 27 MB；首次运行会释放约 115 MB 到 <code>%ProgramData%\SSD-Workbench</code>，共需约 150 MB 空闲。</td></tr>
+<tr><th>网络</th><td><b>完全不需要</b>。检测、判读、报告、二维码全部在本机离线生成，数据不上传。</td></tr>
+<tr><th>浏览器</th><td>任意浏览器（Edge / Chrome 等），用于打开界面；不联网也可以。</td></tr>
+</table>
+
+<h2>二、三步操作</h2>
+<ol>
+<li><b>拷贝</b>：把整个文件夹（或只拷 <code>SSD验货工作台.exe</code>）复制到 U 盘 / 移动硬盘 / 网盘 / 微信文件传输助手，再放到目标电脑任意位置（桌面最方便）。<br><span class="small">注意：要复制 exe <b>本体</b>，不要只复制桌面快捷方式。</span></li>
+<li><b>双击</b>：第一次会弹出系统权限确认，点「<b>是</b>」。等 3～5 秒，浏览器自动打开界面。<br>以后再双击会跳过释放步骤，秒开。</li>
+<li><b>使用</b>：界面会自动扫描那台电脑的磁盘 → 选目标盘符 → 开始检测 → 出中文报告和 A4 凭证、盘贴二维码。系统盘（C: 及同物理盘分区）<b>已解除禁测</b>，可以选、可以测，界面标为「系统盘·谨慎」；但系统盘永远不允许跑「全盘写入校验」（选了也会自动降为 1 GiB）。</li>
+</ol>
+
+<div class="warn"><b>如果双击被拦</b>：exe 没有购买数字签名，Windows SmartScreen 可能提示「Windows 已保护你的电脑」，或 360 / 火绒等把「自解压 + 请求管理员权限」判为可疑。处理方式：<b>点「更多信息」→「仍要运行」</b>，或在杀软里临时放行 / 加信任。<br>
+可用本文件夹的 <code>文件校验.txt</code> 核对 SHA256 确认文件在传输过程中没有损坏。<b>注意：同目录的 txt 只能证明文件没被拷坏，不能证明没被掉包</b>——要确认来源可信，请把 SHA256 与作者另行发布的数值比对（例如聊天记录、公司群里发的哈希）。</div>
+
+<h2>三、首次运行会发生什么</h2>
+<ul>
+<li>exe 自解压到临时目录，再以管理员身份把程序装到 <code>%ProgramData%\SSD-Workbench\</code>（约 115 MB），<b>不写注册表、不建开始菜单、不装驱动</b>。</li>
+<li>装完会把该目录的权限收紧为「只有管理员可写，普通用户只读+执行」——这样其他程序无法替换里面的 <code>server.js</code> / <code>node.exe</code>，避免下次提权启动时执行被改过的代码。</li>
+<li>每次启动前会按 <code>integrity.txt</code> 校验安装文件 SHA256，对不上就拒绝启动并打开 <code>boot.log</code>。</li>
+<li>后台启动本地服务，固定用 <code>http://127.0.0.1:8778</code>；通知区域出现托盘图标（右键可打开界面 / 退出）。</li>
+<li>若 8778 被那台电脑的其他程序占用，会<b>自动顺延到 8779～8790</b> 中的空闲端口，实际端口记录在 <code>%ProgramData%\SSD-Workbench\port.txt</code>。</li>
+<li>同一个 exe 反复双击不会开多个服务：检测到已在运行会直接复用。</li>
+<li>服务只接受「通过界面发起的请求」：带有跨站标记、Host 不是本机 127.0.0.1/localhost 的请求一律 403。所以直接在浏览器地址栏敲 <code>/api/run</code> 之类接口不会生效，这是有意的。</li>
+</ul>
+
+<h2>四、报告和旧数据在哪（最容易踩的坑）</h2>
+<div class="warn"><b>报告不会跟着 exe 走。</b> 历史报告、台账、二维码都存在<b>那台电脑</b>的 <code>%ProgramData%\SSD-Workbench\app\reports\</code>。换一台电脑打开，看到的是那台电脑自己的报告（新机器是空的）。</div>
+<p>想把本机的历史报告也带过去（例如继续用「按序列号复查」看通电 / 写入增量）：</p>
+<ol>
+<li>在目标电脑先双击一次 exe，等界面正常打开（完成首次安装）。</li>
+<li>把本机 <code>C:\ProgramData\SSD-Workbench\app\reports\</code> 里的 <code>.json</code> / <code>.html</code> / <code>.zip</code> / <code>.svg</code> 全部复制到目标电脑的同一路径。</li>
+<li>刷新界面，「按序列号复查」里就能看到历史曲线了。</li>
+</ol>
+<p class="small">从 12-01 之前的旧版本升级：旧版装在 <code>%LOCALAPPDATA%\SSD-Workbench</code>，安装脚本会自动把旧报告搬到新目录；确认没问题后旧文件夹可以手动删除。</p>
+<p>只想带走某一次结果：在界面点「<b>导出资料打包 ZIP</b>」，一个文件就含报告、凭证、标签、二维码、SMART 原文和 JSON，拷走或发微信都方便。</p>
+
+<h2>五、盘贴二维码用什么扫</h2>
+<p>二维码里是<b>中文纯文本</b>（不是网址），推荐：</p>
+<table>
+<tr><th>首选</th><td><b>支付宝 → 扫一扫</b>，直接显示全部内容</td></tr>
+<tr><th>其次</th><td><b>手机自带相机</b>（iPhone 相机 / 安卓相机、Google 智能镜头），零安装</td></tr>
+<tr><th>微信</th><td>会提示「暂不支持展示二维码中的文本内容」，点提示页的「<b>复制文本内容</b>」再粘贴到聊天框即可看 —— <b>不是码坏了</b></td></tr>
+</table>
+
+<h2>六、检测能力边界（判断结论前先看这一节）</h2>
+<table>
+<tr><th>SMART 可信度</th><td>SMART 由硬盘固件提供，本软件只读取、不改写；但翻新盘 / 山寨主控可以改写 SMART，不能当成防伪证据。多盘同时接着时，如果软件无法把 SMART 段落定位到目标盘，结论会直接降级为「需复核」，不会硬判。</td></tr>
+<tr><th>容量虚标</th><td>默认的 64 MiB 校验只覆盖盘首一段，抓不到「标称 2TB 实际 64GB」的假容量盘；要确认整盘真实容量，请选「全盘」校验档，或另用 h2testw 写满复测。报告里会写明本次校验档位。</td></tr>
+<tr><th>速度</th><td>工作台用 DiskSpd（1 线程 / 队列 8 / 1 MB 块 / 关闭缓存）测顺序读写，与 CrystalDiskMark 默认参数不同，数值不能直接对比；报告「测速参数」一栏会写明。</td></tr>
+<tr><th>寿命</th><td>剩余寿命 ≥95% 视为未磨损；80%～95% 归入「使用痕迹」，不算故障；&lt;80% 才按接近寿命终点处理。</td></tr>
+</table>
+
+<h2>七、常见问题</h2>
+<table>
+<tr><th>浏览器没自动弹</th><td>手动打开 <code>http://127.0.0.1:8778</code>；若不行，看 <code>%ProgramData%\SSD-Workbench\port.txt</code> 里的实际端口，或看同目录 <code>boot.log</code> 最后一行的错误提示。</td></tr>
+<tr><th>提示「服务未启动」/ 弹出记事本</th><td><code>boot.log</code> 会写明原因，常见是运行时被杀软删了（把 <code>runtime\node.exe</code> 加信任后重双击）、8778～8790 全被占用，或 <code>integrity.txt</code> 校验不通过（重新拷一份完整 exe 再装）。</td></tr>
+<tr><th>SMART 显示未读到</th><td>说明没拿到管理员权限。关掉界面，重新双击 exe 并在 UAC 点「是」；界面右上角权限徽章会显示当前状态。</td></tr>
+<tr><th>选不到要测的盘</th><td>换电脑后盘符会变，界面「重新扫描磁盘」即可。被测盘需要有盘符且可写。系统盘不再禁选，但会标「系统盘·谨慎」，只在这台电脑就是测试机、或 C 盘正是要验的那块盘时才勾它。</td></tr>
+<tr><th>速度明显偏低</th><td>先看界面「USB 链路体检」：若经过 USB 2.0 HUB 或硬盘盒桥接，速度会被链路压制，不能直接判为盘坏；内置 SATA 直连才能测出真实速度。</td></tr>
+<tr><th>全盘写入校验</th><td>会写满整盘再逐块回读，耗时数小时且消耗写入寿命，<b>只能用于空盘或准备清空的盘</b>，批量模式下自动禁用。</td></tr>
+<tr><th>点了「开始检测」没反应</th><td>若提示「已有检测任务在进行中」，说明另一个检测还在跑（同一时间只允许一个，避免抢带宽）。等它结束，或点界面「退出工作台服务」后重开。</td></tr>
+<tr><th>怎么退出 / 卸干净</th><td>界面点「退出工作台服务」，或托盘图标右键 → 退出；然后删除 <code>%ProgramData%\SSD-Workbench\</code> 文件夹即可，不会留注册表残留。</td></tr>
+</table>
+
+<h2>八、两点提醒</h2>
+<ul>
+<li>检测会往被测盘写临时文件（默认约 512 MB～数 GB，结束后自动删除），<b>不要对存有资料的盘跑</b>；测速会少量消耗固态寿命，别反复跑。</li>
+<li>本包为个人自用便携版，内含官方绿色版 CrystalDiskInfo 9.9.5 / CrystalDiskMark 9.0.3 及 MIT 许可的二维码库；若要在公司批量分发，请先确认相关软件的分发条款。</li>
+</ul>
+
+<div class="ok"><b>最简记忆</b>：拷 1 个 exe → 双击点「是」→ 选盘检测 → 报告在 <code>%ProgramData%\SSD-Workbench\app\reports\</code>。扫码用支付宝或手机相机。</div>
+
+<div class="noprint"><button onclick="window.print()">打印本说明 / 另存 PDF</button></div>
+</body></html>
