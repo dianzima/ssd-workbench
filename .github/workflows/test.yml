@@ -43,6 +43,8 @@ jobs:
         shell: pwsh
         run: |
           $limit = 5MB
-          $big = git ls-files | ForEach-Object { Get-Item $_ } | Where-Object { $_.Length -gt $limit }
+          # core.quotepath=false：否则中文文件名会被 git 转义成 \344\275... 导致找不到文件
+          $files = git -c core.quotepath=false ls-files
+          $big = $files | ForEach-Object { Get-Item -LiteralPath $_ } | Where-Object { $_.Length -gt $limit }
           if ($big) { throw ("超过 5MB 的文件：" + ($big.Name -join ', ')) }
-          Write-Host '体积检查通过'
+          Write-Host "体积检查通过（$($files.Count) 个文件）"
