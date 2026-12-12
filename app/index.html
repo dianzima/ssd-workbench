@@ -823,11 +823,14 @@ function loadHistory(){
         (g.keyType==='serial'?esc(g.serial):'序列号未读到 · 按型号归集')+'</span></td><td>'+g.times+'</td><td>'+
         esc(String(g.first).replace('T',' ').slice(0,16))+'</td><td>'+esc(String(g.last).replace('T',' ').slice(0,16))+'</td><td>'+
         (g.deltaHours===null?'—':'+'+g.deltaHours+' h')+'</td><td>'+(g.deltaWrites===null?'—':'+'+g.deltaWrites+' GB')+'</td><td>'+
-        esc(g.lastCategory)+'</td><td><button class="small" onclick="window.open(\'/api/history?page=1&key='+
-        encodeURIComponent(g.key)+'\',\'_blank\')">趋势 / 打印</button></td></tr>';
+        esc(g.lastCategory)+'</td><td><button class="small" data-hkey="'+esc(g.key)+'">趋势 / 打印</button></td></tr>';
     }).join('');
   }).catch(function(e){ $('historyMsg').textContent='读取失败：'+e.message; });
 }
+$('historyBody').addEventListener('click',function(e){
+  var b=e.target.closest?e.target.closest('button[data-hkey]'):null;
+  if(b) window.open('/api/history?page=1&key='+encodeURIComponent(b.getAttribute('data-hkey')),'_blank');
+});
 $('btnHistory').onclick=loadHistory;
 $('btnHistoryPage').onclick=function(){ window.open('/api/history?page=1','_blank'); };
 

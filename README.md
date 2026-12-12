@@ -13,7 +13,7 @@
 - **真实测速**：DiskSpd 顺序读写 + 4K 随机 + 持续写入（看缓外掉速），按内置 SATA / NVMe / USB 自动切换判读基准
 - **写入-回读校验**：每块内容带块号，能发现块错位与容量回绕（不是简单重复写同一份 pattern）
 - **交付物**：中文报告 HTML + 一页 A4 退换货凭证 + 盘贴二维码 + 批次台账 CSV + 资料打包 ZIP
-- **USB 链路体检**：回溯 PnP 设备树，识别 USB 2.0 HUB / BOT 协议，避免把链路瓶颈当成盘坏
+- **USB 链路体检 / 复测**：回溯 PnP 设备树识别 USB 2.0 HUB / BOT；第 ⑥ 页签可做直写 / 正常写 / 无缓冲读三项复测，自动记录历史 CSV 做换线前后对比（只允许外接盘，临时文件测完即删）
 
 ## 目录结构
 
@@ -23,6 +23,7 @@ app/       应用源码（零依赖 Node）
   features.js  SMART 明细、分档校验、台账、二维码、ZIP、托盘
   qrcode.js    二维码编码库（Kazuhiko Arase, MIT）
   index.html   单页界面
+  usb_speedtest.ps1  USB 链路复测脚本（由本地服务调用，也可单独运行）
 boot/      安装与启动
   setup.cmd    安装/升级（ProgramData + ACL + 自提权）
   boot.ps1     完整性校验 → 选端口 → 拉起服务 → 开浏览器
@@ -50,7 +51,7 @@ IExpress 由系统自带（`iexpress.exe`）生成自解压包，`setup.cmd` 负
 node --test tests\judge.test.js
 ```
 
-覆盖：SMART 属性解析、多盘段落定位、健康状态中文/英文、寿命分界、扩容盘降级、请求来源校验、CSV 公式注入、报告文案回归。
+覆盖：SMART 属性解析、多盘段落定位、健康状态中文/英文、寿命分界、扩容盘降级、请求来源校验、CSV 公式注入、报告文案回归、USB 历史 CSV 解析。
 
 ## 安全设计
 
@@ -67,6 +68,7 @@ node --test tests\judge.test.js
 - 64 MiB / 1 GiB 校验档只覆盖盘首一段，识别不了「标称 2TB 实际 64GB」的假容量盘；确认容量请用「全盘」档或 h2testw 类工具
 - 测速参数为 DiskSpd 单线程 / 队列 8 / 1 MB 块 / 关闭缓存，与 CrystalDiskMark 默认参数不同，数值不能直接对比
 - 未购买代码签名，首次运行会有 SmartScreen 提示
+- 服务只做浏览器跨站隔离（Host / Sec-Fetch-Site / 自定义头），不认证同机其他进程：本机其它用户或恶意程序若已能访问 `127.0.0.1`，仍可调用 API。单用户自用可接受；多人共用机器建议只装在专用测试机
 
 ## 第三方组件
 

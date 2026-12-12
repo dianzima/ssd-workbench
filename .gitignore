@@ -6,6 +6,7 @@ dist/
 
 # 运行时生成
 app/reports/
+app/usb_speedtest_history.csv
 _ssd_wb_temps.json
 *.log
 

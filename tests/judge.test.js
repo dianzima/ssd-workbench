@@ -223,3 +223,13 @@ test('USB 测速历史 CSV：带引号逗号的父设备字段能正确解析', 
   assert.strictEqual(rows[0].unbufferedRead, 42.4);
   assert.strictEqual(rows[0].parent, 'USB,VID_214B&PID_0100&5');
 });
+
+test('USB 历史 CSV 无表头时第一条记录不被丢弃', () => {
+  const f = path.join(os.tmpdir(), 'wb-usb-history-nohdr.csv');
+  fs.writeFileSync(f, '2026-12-02 11:00:00,F:,512,38.1,60.0,45.5,"USB20_HUB",x\r\n', 'utf8');
+  const rows = S.usbHistory(f);
+  fs.unlinkSync(f);
+  assert.strictEqual(rows.length, 1);
+  assert.strictEqual(rows[0].sizeMiB, 512);
+  assert.strictEqual(rows[0].unbufferedRead, 45.5);
+});

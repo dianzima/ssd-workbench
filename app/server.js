@@ -333,12 +333,16 @@ async function guardDrive(letter) {
 const USB_SPEED_PS1 = path.join(ROOT, 'usb_speedtest.ps1');
 const USB_HISTORY_CSV = path.join(REPORT_DIR, 'usb_speedtest_history.csv');
 const USB_BASELINE = { read: 42.4, write: 40.0, note: '2026-12-02 换线前（经 USB 2.0 Hub）' };
+let usbBusy = false; // 链路测速与单盘 / 批量检测互斥，避免同时写盘抢带宽
 
 function usbHistory(file) {
   const rows = [];
   try {
     const txt = fs.readFileSync(file || USB_HISTORY_CSV, 'utf8').replace(/^\uFEFF/, '');
-    for (const line of txt.split(/\r?\n/).slice(1)) {
+    const lines = txt.split(/\r?\n/);
+    // 只有真正的表头才跳过；手工编辑或旧文件无表头时不要吞掉第一条记录
+    if (/^"?Time"?\s*,\s*"?Drive"?/i.test(lines[0] || '')) lines.shift();
+    for (const line of lines) {
       if (!line.trim()) continue;
       // 轻量 CSV 解析：父设备路径等字段可能带引号与逗号
       const cells = []; let cur = '', q = false;
@@ -1250,7 +1254,16 @@ function json(res, obj, code) {
 }
 function body(req) {
   return new Promise(resolve => {
-    let s = ''; req.on('data', d => { s += d; }); req.on('end', () => { try { resolve(JSON.parse(s || '{}')); } catch (e) { resolve({}); } });
+    let s = '', over = false;
+    req.on('data', d => {
+      if (over) return;
+      s += d;
+      if (s.length > 1024 * 1024) { s = ''; over = true; } // 本服务只收小 JSON，超限直接丢弃
+    });
+    req.on('end', () => {
+      if (over) return resolve({});
+      try { resolve(JSON.parse(s || '{}')); } catch (e) { resolve({}); }
+    });
   });
 }
 const server = http.createServer(async (req, res) => {
@@ -1316,6 +1329,7 @@ const server = http.createServer(async (req, res) => {
       pruneJobs();
       const busy = runningJob();
       if (busy) return json(res, { error: '已有检测任务在进行中（' + busy.cfg.drive + '），请等它跑完再开始', busyJob: busy.id }, 409);
+      if (usbBusy) return json(res, { error: 'USB 链路复测进行中，请等它跑完再开始检测' }, 409);
       // 写入前的硬拦截：系统盘、与系统盘同属一块物理磁盘的分区、工作台所在盘一律拒绝
       const guard = await guardDrive(cfg.drive);
       if (!guard.allowed) return json(res, { error: guard.reason, protected: true }, 403);
@@ -1440,6 +1454,7 @@ const server = http.createServer(async (req, res) => {
       const b = await body(req);
       const busy = runningJob();
       if (busy) return json(res, { error: '已有检测任务在进行中（' + busy.cfg.drive + '），请等它跑完再开始', busyJob: busy.id }, 409);
+      if (usbBusy) return json(res, { error: 'USB 链路复测进行中，请等它跑完再开始检测' }, 409);
       const drives = (Array.isArray(b.drives) ? b.drives : [])
         .map(x => String(x).trim().replace(/[:\\]/g, '').toUpperCase() + ':')
         .filter(x => /^[A-Z]:$/.test(x));
@@ -1497,13 +1512,18 @@ const server = http.createServer(async (req, res) => {
       const cfg = await body(req);
       const L = String(cfg.drive || '').replace(/[:\/\\]/g, '').toUpperCase().slice(0, 1);
       if (!/^[A-Z]$/.test(L)) return json(res, { error: '请选择有效盘符' }, 400);
+      if (usbBusy) return json(res, { error: '已有 USB 链路复测在进行中，请等它跑完' }, 409);
+      const busy = runningJob();
+      if (busy) return json(res, { error: '已有检测任务在进行中（' + busy.cfg.drive + '），请等它跑完再开始', busyJob: busy.id }, 409);
       const guard = await guardDrive(L + ':');
       if (!guard.allowed) return json(res, { error: guard.reason, protected: true }, 403);
       // 链路复测只面向外接盘：系统盘 / 同物理盘分区在 ALLOW_SYSTEM_DRIVE 下仍不放行
       if (!guard.disk.usb || guard.disk.sysDiskFlag || LOCAL_LETTERS.has(L))
         return json(res, { error: L + ': 不是 USB 外接盘（或是系统盘 / 工作台所在盘），本页只复测 USB 链路', protected: true }, 403);
       const sizeMB = Math.min(2048, Math.max(128, Number(cfg.sizeMB) || 1024));
-      return json(res, await runUsbSpeed(L, sizeMB));
+      usbBusy = true;
+      try { return json(res, await runUsbSpeed(L, sizeMB)); }
+      finally { usbBusy = false; }
     }
 
     if (p === '/api/shutdown' && req.method === 'POST') { json(res, { ok: true }); setTimeout(() => process.exit(0), 300); return; }

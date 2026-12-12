@@ -73,6 +73,12 @@ try {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $null = robocopy $Drive $tmpDir '_usbbench_w.tmp' /J /R:1 /W:1 /NP /NJH /NJS 2>&1
     $rc = $LASTEXITCODE; $sw.Stop()
+    # robocopy 0–7 才算成功；复制失败时耗时极短会算出虚高读速，必须中止而不是记入历史
+    $copied = Join-Path $tmpDir '_usbbench_w.tmp'
+    $copiedLen = if (Test-Path -LiteralPath $copied) { (Get-Item -LiteralPath $copied).Length } else { -1 }
+    if ($rc -ge 8 -or $copiedLen -ne ($SizeMB * 1MB)) {
+        throw ("无缓冲读失败：robocopy rc={0}，复制大小 {1} 字节（预期 {2}）" -f $rc, $copiedLen, ($SizeMB * 1MB))
+    }
     $r1 = Show-Rate ('无缓冲读 [rc={0}]' -f $rc) $sw.Elapsed.TotalSeconds
 
     # 4) USB 拓扑：优先 JMS580 (VID_152D)，查不到则回退通用 USB 存储桥接

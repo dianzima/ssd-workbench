@@ -53,7 +53,7 @@ if exist "%LOCALAPPDATA%\SSD-Workbench\app\reports" (
 )
 
 :launch
-copy /Y "%SRC%boot.ps1" "%DEST%\boot.ps1" >nul
+rem 启动器随 pkg.7z 解压到受 ACL 保护的安装目录，不再从临时解压目录复制（避免中途被替换）
 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%DEST%\boot.ps1"
 exit /b 0
 :fail

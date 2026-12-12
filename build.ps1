@@ -1,6 +1,6 @@
 ﻿# =============================================================================
 # SSD 验货工作台 · 打包脚本
-#   输入：源码 app\（server.js / features.js / qrcode.js / index.html）
+#   输入：源码 app\（server.js / features.js / qrcode.js / index.html / usb_speedtest.ps1）
 #        第三方工具从已安装目录取（CrystalDiskInfo / CrystalDiskMark / node.exe）
 #   输出：dist\SSD验货工作台.exe + 使用说明.html + 文件校验.txt
 #   流程：语法检查 -> 单元测试 -> 组包(7z) -> IExpress 生成单文件 exe -> 记录 SHA256
@@ -30,6 +30,12 @@ foreach ($f in 'server.js', 'features.js', 'qrcode.js') {
   & $node --check (Join-Path $Source "app\$f")
   if ($LASTEXITCODE -ne 0) { Fail "$f 语法错误" }
 }
+$ps1 = Join-Path $Source 'app\usb_speedtest.ps1'
+if (-not (Test-Path $ps1)) { Fail '缺少 app\usb_speedtest.ps1' }
+$bom = [IO.File]::ReadAllBytes($ps1)[0..2]
+if ($bom[0] -ne 0xEF -or $bom[1] -ne 0xBB -or $bom[2] -ne 0xBF) { Fail 'usb_speedtest.ps1 必须保存为 UTF-8 with BOM（PowerShell 5.1 中文依赖）' }
+try { [void][scriptblock]::Create((Get-Content $ps1 -Raw -Encoding UTF8)) }
+catch { Fail ('usb_speedtest.ps1 语法错误：' + $_.Exception.Message) }
 
 # ---------- 2. 单元测试 ----------
 Step '运行单元测试'
@@ -91,7 +97,7 @@ $boot = [IO.File]::ReadAllText((Join-Path $Source 'boot\boot.ps1'), [Text.Encodi
 # ---------- 5. pkg.7z ----------
 Step '压缩载荷 pkg.7z'
 Push-Location $stage
-& $sevenZip a -t7z -mx=7 -bso0 -bsp0 (Join-Path $stage 'pkg.7z') 'app' 'version.txt' 'integrity.txt' | Out-Null
+& $sevenZip a -t7z -mx=7 -bso0 -bsp0 (Join-Path $stage 'pkg.7z') 'app' 'version.txt' 'integrity.txt' 'boot.ps1' | Out-Null
 $zipExit = $LASTEXITCODE
 Pop-Location
 if ($zipExit -ne 0) { Fail '7z 压缩失败' }
@@ -127,12 +133,10 @@ SourceFiles0=$stage\
 %FILE0%=
 %FILE1%=
 %FILE2%=
-%FILE3%=
 [Strings]
 FILE0=setup.cmd
-FILE1=boot.ps1
-FILE2=7za.exe
-FILE3=pkg.7z
+FILE1=7za.exe
+FILE2=pkg.7z
 "@
 $sedPath = Join-Path $stage 'build.sed'
 [IO.File]::WriteAllText($sedPath, $sed, [Text.Encoding]::Default)
