@@ -326,6 +326,60 @@ async function guardDrive(letter) {
   return { allowed: true, disk, volume, env: e, nominalGB: disk.nominalGB, nominalSource: disk.nominalSource };
 }
 
+/* ---------- USB 链路复测（合并自独立测速脚本） ----------
+   换线 / 换口 / 换硬盘盒后一键复测，并保留 CSV 历史做趋势对比。
+   脚本只回写 JSON + CSV，服务端不解析中文 stdout，避开 PowerShell 5.1 编码问题。
+   本页写盘走 guardDrive()，并额外禁止系统盘 / 工作台所在盘（链路复测只针对外接盘）。 */
+const USB_SPEED_PS1 = path.join(ROOT, 'usb_speedtest.ps1');
+const USB_HISTORY_CSV = path.join(REPORT_DIR, 'usb_speedtest_history.csv');
+const USB_BASELINE = { read: 42.4, write: 40.0, note: '2026-12-02 换线前（经 USB 2.0 Hub）' };
+
+function usbHistory(file) {
+  const rows = [];
+  try {
+    const txt = fs.readFileSync(file || USB_HISTORY_CSV, 'utf8').replace(/^\uFEFF/, '');
+    for (const line of txt.split(/\r?\n/).slice(1)) {
+      if (!line.trim()) continue;
+      // 轻量 CSV 解析：父设备路径等字段可能带引号与逗号
+      const cells = []; let cur = '', q = false;
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (c === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
+        else if (c === ',' && !q) { cells.push(cur); cur = ''; }
+        else cur += c;
+      }
+      cells.push(cur);
+      if (cells.length < 6) continue;
+      rows.push({
+        time: cells[0], drive: cells[1], sizeMiB: Number(cells[2]) || 0,
+        writeThrough: Number(cells[3]) || 0, normalWrite: Number(cells[4]) || 0,
+        unbufferedRead: Number(cells[5]) || 0,
+        parent: cells[6] || '', hubType: cells[7] || ''
+      });
+    }
+  } catch (e) { /* 历史文件尚未生成时返回空数组 */ }
+  return rows.slice(-500); // 长期手动复测也不让历史无上限地撑大响应与图表
+}
+
+function runUsbSpeed(letter, sizeMB) {
+  return new Promise((resolve) => {
+    if (!fs.existsSync(USB_SPEED_PS1)) return resolve({ ok: false, error: '未找到测速模块 usb_speedtest.ps1' });
+    const jf = path.join(os.tmpdir(), 'ssd_wb_usb_' + crypto.randomBytes(5).toString('hex') + '.json');
+    const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', USB_SPEED_PS1,
+      '-Drive', letter + ':', '-SizeMB', String(sizeMB), '-ResultJson', jf, '-HistoryPath', USB_HISTORY_CSV];
+    execFile('powershell.exe', args,
+      { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, windowsHide: true, timeout: 420000 },
+      (err, stdout, stderr) => {
+        let out = null;
+        try { out = JSON.parse(fs.readFileSync(jf, 'utf8').replace(/^\uFEFF/, '')); } catch (e) {}
+        try { fs.unlinkSync(jf); } catch (e) {}
+        if (!out) return resolve({ ok: false, error: '测速脚本未返回结构化结果',
+          detail: String(stderr || (err && err.message) || '').slice(0, 400) });
+        resolve(out);
+      });
+  });
+}
+
 // PnP 模块首次加载较慢，链路拓扑在插拔前不变，缓存 10 分钟
 const linkCache = new Map();
 async function linkInfo(letter, force) {
@@ -1223,13 +1277,16 @@ const server = http.createServer(async (req, res) => {
           smartTable: true, verifyLevels: true, rand4k: true, bench4k: true, sustained: true,
           batch: true, ledger: true, history: true, zip: true, exportZip: true, glossary: true,
           qr: true, label: true,
+          usbSpeed: fs.existsSync(USB_SPEED_PS1), usbHistory: true,
           tray: process.platform === 'win32' && process.env.SSD_WB_TRAY !== '0' },
         reportDir: REPORT_DIR,
         cdiNote: admin ? 'CDI 可静默导出完整 SMART' : 'CDI 强制 requireAdministrator：当前 SMART 读取受限',
         elevateScript: fs.existsSync(path.join(ROOT, '最高权限启动工作台.cmd')) });
     }
     if (p === '/api/disks') {
-      return json(res, await scanDisks(u.searchParams.get('refresh') === '1'));
+      const d = await scanDisks(u.searchParams.get('refresh') === '1');
+      d.localLetters = Array.from(LOCAL_LETTERS);
+      return json(res, d);
     }
     if (p === '/api/link') {
       const letter = String(u.searchParams.get('drive') || '').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 1);
@@ -1370,7 +1427,6 @@ const server = http.createServer(async (req, res) => {
       const b = bid ? batches.get(bid) : null;
       if (b) for (const it of b.items) if (it.result) {
         items.push(F.labelItem(it.result, 'brief'));
-        items.push(F.labelItem(it.result, 'brief'));
       }
       if (u.searchParams.get('all') === '1' && !items.length) {
         for (const r of allResults().slice(-10)) items.push(F.labelItem(r, 'brief'));
@@ -1425,6 +1481,29 @@ const server = http.createServer(async (req, res) => {
         csvUrl: '/api/ledger?format=csv' + (bid ? '&batchId=' + bid : ''),
         labelsUrl: bid ? '/api/label?batchId=' + bid : '/api/label?all=1'
       }));
+    }
+
+    /* ---- USB 链路复测（第 6 页签）---- */
+    if (p === '/api/usbspeed/history') {
+      const rows = usbHistory();
+      return json(res, { ok: true, rows, count: rows.length, csv: USB_HISTORY_CSV, baseline: USB_BASELINE,
+        charts: {
+          read: F.trendSvg(rows, 'unbufferedRead', '无缓冲读 MB/s', '#0f766e'),
+          write: F.trendSvg(rows, 'normalWrite', '正常写 MB/s', '#b45309'),
+          directWrite: F.trendSvg(rows, 'writeThrough', '直写 MB/s', '#64748b')
+        } });
+    }
+    if (p === '/api/usbspeed' && req.method === 'POST') {
+      const cfg = await body(req);
+      const L = String(cfg.drive || '').replace(/[:\/\\]/g, '').toUpperCase().slice(0, 1);
+      if (!/^[A-Z]$/.test(L)) return json(res, { error: '请选择有效盘符' }, 400);
+      const guard = await guardDrive(L + ':');
+      if (!guard.allowed) return json(res, { error: guard.reason, protected: true }, 403);
+      // 链路复测只面向外接盘：系统盘 / 同物理盘分区在 ALLOW_SYSTEM_DRIVE 下仍不放行
+      if (!guard.disk.usb || guard.disk.sysDiskFlag || LOCAL_LETTERS.has(L))
+        return json(res, { error: L + ': 不是 USB 外接盘（或是系统盘 / 工作台所在盘），本页只复测 USB 链路', protected: true }, 403);
+      const sizeMB = Math.min(2048, Math.max(128, Number(cfg.sizeMB) || 1024));
+      return json(res, await runUsbSpeed(L, sizeMB));
     }
 
     if (p === '/api/shutdown' && req.method === 'POST') { json(res, { ok: true }); setTimeout(() => process.exit(0), 300); return; }
@@ -1691,5 +1770,5 @@ if (require.main === module) main();
 else module.exports = {
   judge, parseCDI, parseSmartAttrs, guessNominal, blockPattern, verifyData,
   buildReport, buildVoucher, guardRequest, SEC_HEADERS, FRESH_LIMIT, LIFE_DEFECT_PCT,
-  sweepStaleTemp, pruneJobs, runningJob
+  usbHistory, USB_BASELINE, sweepStaleTemp, pruneJobs, runningJob
 };

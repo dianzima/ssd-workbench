@@ -139,6 +139,7 @@ code{background:#f1f5f9;padding:1px 4px;border-radius:4px}
   <button class="tab" data-p="p3">③ 按序列号复查</button>
   <button class="tab" data-p="p4">④ 台账与导出</button>
   <button class="tab" data-p="p5">⑤ 新手术语</button>
+  <button class="tab" data-p="p6">⑥ USB 链路复测</button>
 </div>
 
 <!-- ==================== 单盘检测 ==================== -->
@@ -346,6 +347,60 @@ code{background:#f1f5f9;padding:1px 4px;border-radius:4px}
   </section>
 </div>
 
+<!-- ==================== USB 链路复测（合并自独立测速脚本） ==================== -->
+<div class="panel" id="p6">
+<div class="cols">
+  <div>
+    <section class="card">
+      <h2>① 换线 / 换口 / 换盒后复测</h2>
+      <p class="hint">这里专查<b>线材与 USB 接口</b>：直写、正常写、无缓冲读三项，并自动追加到历史 CSV。与「单盘检测」的 SMART / 容量 / 坏块验货互补，不替代验货结论。</p>
+      <label class="f">目标盘符
+        <select id="usbDrive"><option>正在扫描磁盘…</option></select>
+      </label>
+      <label class="f">测试块大小
+        <select id="usbSize">
+          <option value="256">256 MiB（快速摸底）</option>
+          <option value="512">512 MiB</option>
+          <option value="1024" selected>1024 MiB（推荐，与历史基线一致）</option>
+          <option value="2048">2048 MiB（更稳，耗时翻倍）</option>
+        </select>
+      </label>
+      <div class="btnrow">
+        <button id="btnUsbRun" class="primary">开始 USB 链路复测</button>
+        <button id="btnUsbRefresh">刷新历史</button>
+        <button id="btnUsbLink">USB 链路体检（只读）</button>
+      </div>
+      <div id="usbMsg" class="hint" style="display:none"></div>
+      <div id="usbLinkMsg" class="hint" style="display:none;max-height:260px;overflow:auto"></div>
+      <p class="hint">测速会在目标盘写入两个临时文件（各等于测试块大小），结束后自动直删、不进回收站。本页只允许外接盘：系统盘、其同物理盘分区、工作台所在盘一律拦截。</p>
+    </section>
+    <section class="card">
+      <h2>② 本次测速结果</h2>
+      <div id="usbResult"><p class="empty">尚未测速。换好线后点上面的按钮。</p></div>
+    </section>
+  </div>
+  <div>
+    <section class="card">
+      <h2>③ 历史趋势（换线前后对比）</h2>
+      <div id="usbCharts"></div>
+      <div id="usbHistoryTable"></div>
+      <p class="hint" id="usbCsvPath"></p>
+    </section>
+    <section class="card">
+      <h2>④ 判读口径</h2>
+      <table class="grid">
+        <tr><th>无缓冲读 &lt; 60 MB/s</th><td>USB 2.0 High-Speed（480 Mbps）：线材 / 接口 / Hub 是瓶颈，换 SuperSpeed 短线并直插主板后置 3.x 口</td></tr>
+        <tr><th>60 ~ 150 MB/s</th><td>已是 USB 3.x，但盘体较慢（机械盘）或运行在 BOT 模式</td></tr>
+        <tr><th>≥ 150 MB/s</th><td>SuperSpeed 正常；读到 400 MB/s 左右即已跑满 USB 3.0 5Gbps 实用上限</td></tr>
+      </table>
+      <p class="hint">基线：2026-12-02 换线前（经 USB 2.0 Hub）直写 <b>40.0</b> / 读 <b>42.4 MB/s</b>；换线后直连 ROOT_HUB30，读速约 <b>400 MB/s</b>。</p>
+      <p class="hint">与「单盘检测」判读的关系：验货 <code>judge()</code> 用 200/150 MB/s 作为 USB 盘体正常线，且在链路体检发现 USB 2.0 时<b>速度不参与盘体判定</b>；本页的 60/150 是链路分层阈值，两者用途不同、不冲突。</p>
+      <p class="hint">脚本也保留独立运行方式：<code>powershell -ExecutionPolicy Bypass -File usb_speedtest.ps1 -Drive F:</code>，不依赖 Node 与工作台。</p>
+    </section>
+  </div>
+</div>
+</div>
+
 <footer>工作台基于官方绿色版工具，无需联网 · 检测数据仅保存在本机 reports 目录 · 判定标准见报告末尾 · 二维码内容为自包含文本，不上传任何数据</footer>
 </div>
 
@@ -375,6 +430,7 @@ for(var i=0;i<tabs.length;i++) tabs[i].onclick=function(){
   for(var k=0;k<ps.length;k++) ps[k].className='panel'+(ps[k].id===this.getAttribute('data-p')?' on':'');
   if(this.getAttribute('data-p')==='p3') loadHistory();
   if(this.getAttribute('data-p')==='p5' && !glossary.length) loadGlossary();
+  if(this.getAttribute('data-p')==='p6') initUsbTab();
 };
 
 /* ---------- 环境 ---------- */
@@ -789,6 +845,94 @@ function renderGlossary(kw){
   }).join('')||'<p class="empty">没有匹配的术语。</p>';
 }
 $('glossSearch').addEventListener('input',function(){ if(!glossary.length) loadGlossary(); else renderGlossary(this.value); });
+
+/* ---------- ⑥ USB 链路复测（合并自独立测速脚本） ---------- */
+function initUsbTab(){ loadUsbDrives(); loadUsbHistory(); }
+function usbBlocked(disk,v,localLetters){
+  var L=String(v.letter).toUpperCase();
+  return !disk.usb||!!(v.protected||v.sysVol||disk.protected||disk.sysDiskFlag)||localLetters.indexOf(L)>=0;
+}
+function loadUsbDrives(){
+  api('/api/disks').then(function(d){
+    var list=d.disks||[], opts=[];
+    var localLetters=(d.localLetters||[String(d.sysDrive||'C')]).map(function(x){return String(x).toUpperCase();});
+    list.forEach(function(disk){ (disk.volumes||[]).forEach(function(v){
+      var L=String(v.letter).toUpperCase(), blocked=usbBlocked(disk,v,localLetters);
+      var why=blocked?(disk.usb?' [系统盘/受保护 · 禁止复测]':' [非 USB · 不复测]'):'';
+      opts.push({v:L+':',t:L+': · '+(disk.model||'未知')+' · '+v.sizeGB+'GB'+(disk.usb?' [USB]':' [内置直连]')+why,
+        pr:blocked?-1:(disk.usb?90:50),blocked:blocked});
+    }); });
+    opts.sort(function(a,b){return b.pr-a.pr;});
+    $('usbDrive').innerHTML=opts.map(function(o){
+      return '<option value="'+o.v+'"'+(o.blocked?' disabled':'')+'>'+esc(o.t)+'</option>';
+    }).join('')||'<option value="">未发现可用盘符</option>';
+  }).catch(function(){ $('usbDrive').innerHTML='<option value="">磁盘扫描失败</option>'; });
+}
+function usbLinkLabel(r){
+  var s=String((r&&r.parent)||'')+' '+String((r&&r.hubType)||'');
+  if(/ROOT_HUB30/.test(s)) return 'USB 3.0 直连';
+  if(/USB20_HUB|ROOT_HUB20/.test(s)) return 'USB 2.0 / Hub';
+  return '—';
+}
+function loadUsbHistory(){
+  api('/api/usbspeed/history').then(function(h){
+    var rows=h.rows||[], c=h.charts||{};
+    $('usbCharts').innerHTML=(c.read||'')+(c.write||'')+(c.directWrite||'');
+    $('usbHistoryTable').innerHTML=rows.length?
+      '<table class="grid"><thead><tr><th>时间</th><th>盘</th><th>直写</th><th>正常写</th><th>无缓冲读</th><th>链路</th></tr></thead><tbody>'+
+      rows.slice().reverse().map(function(r){
+        return '<tr><td>'+esc(r.time)+'</td><td>'+esc(r.drive)+'</td><td>'+r.writeThrough+' MB/s</td><td>'+r.normalWrite+' MB/s</td>'+
+          '<td><b>'+r.unbufferedRead+' MB/s</b></td><td>'+usbLinkLabel(r)+'</td></tr>';
+      }).join('')+'</tbody></table>':'<p class="empty">暂无历史记录，跑一次复测即可生成。</p>';
+    var b=h.baseline||{};
+    $('usbCsvPath').textContent='共 '+rows.length+' 条记录 · 历史文件：'+(h.csv||'—')+' · 基线：读 '+(b.read||'—')+' / 写 '+(b.write||'—')+' MB/s（换线前）';
+  }).catch(function(e){ $('usbHistoryTable').innerHTML='<p class="empty">历史读取失败：'+esc(e.message)+'</p>'; });
+}
+function renderUsbResult(r){
+  var box=$('usbResult');
+  if(!r||!r.ok){ box.innerHTML='<p class="empty">测速失败：'+esc((r&&(r.error||r.detail))||'未知错误')+'</p>'; return; }
+  var color=r.verdict==='ok'?'#0f766e':(r.verdict==='usb2'?'#b91c1c':'#b45309');
+  var items=[
+    ['直写（WriteThrough）',r.writeThrough+' MB/s'],
+    ['正常写（带系统缓存）',r.normalWrite+' MB/s'],
+    ['无缓冲读（robocopy /J）',r.unbufferedRead+' MB/s'],
+    ['读速 / 换线前基线',r.readGain+' 倍（基线 '+(r.baselineRead||42.4)+' MB/s）'],
+    ['桥接芯片',r.bridge||'未识别'],
+    ['父设备',r.parent||'—'],
+    ['卷标 / 文件系统',(r.label||'无')+' / '+(r.fileSystem||'—')],
+    ['测后可用空间',r.freeGiB+' GiB']
+  ];
+  box.innerHTML='<p style="color:'+color+';font-weight:700;margin:2px 0 10px">'+esc(r.verdictText)+'</p>'+
+    '<table><tbody>'+items.map(function(x){return '<tr><th>'+esc(x[0])+'</th><td>'+esc(x[1])+'</td></tr>';}).join('')+'</tbody></table>'+
+    '<p class="hint">临时文件已直删，未进回收站。链路结论不改变单盘检测的 SMART / 容量 / 坏块验货判定。</p>';
+}
+$('btnUsbRun').onclick=function(){
+  var d=$('usbDrive').value, sz=Number($('usbSize').value)||1024;
+  var msg=$('usbMsg'), btn=this;
+  if(!d){ msg.style.display='block'; msg.className='hint warn'; msg.textContent='请先选择目标盘符'; return; }
+  btn.disabled=true; msg.style.display='block'; msg.className='hint';
+  msg.textContent='正在测速（'+sz+' MiB × 3 项，约 1–3 分钟），请勿拔出硬盘或休眠…';
+  $('usbResult').innerHTML='<p class="empty">测速进行中…</p>';
+  post('/api/usbspeed',{drive:d,sizeMB:sz}).then(function(r){
+    btn.disabled=false;
+    if(r.error){ msg.className='hint warn'; msg.textContent=r.error; renderUsbResult(r); return; }
+    msg.className='hint'; msg.textContent='测速完成：'+(r.time||'')+'，结果已写入历史 CSV。';
+    renderUsbResult(r); loadUsbHistory();
+  }).catch(function(e){ btn.disabled=false; msg.className='hint warn'; msg.textContent='请求失败：'+e.message; });
+};
+$('btnUsbRefresh').onclick=loadUsbHistory;
+$('btnUsbLink').onclick=function(){
+  var m=$('usbLinkMsg'); m.style.display='block';
+  m.textContent='正在回溯 USB 设备链路…（只读，不写盘；首次约需 20 秒）';
+  api('/api/link?drive='+encodeURIComponent($('usbDrive').value)+'&refresh=1').then(function(r){
+    if(r.error){ m.className='hint warn'; m.textContent='链路体检失败：'+r.error; return; }
+    var chain=(r.chain||[]).map(function(x){return '第 '+x.level+' 层 · '+esc(x.class)+'：'+esc(x.name);}).join('<br>');
+    m.className='hint';
+    m.innerHTML='<b>'+esc(r.title||'—')+'</b> · 协议 '+esc(r.protocol||'—')+
+      (r.bridge?' · 桥接 '+esc(r.bridge):'')+'<br><br><b>设备链路（从盘到主板）</b><br>'+chain+
+      (r.reasons||[]).map(function(x){return '<br>· '+esc(x);}).join('');
+  }).catch(function(e){ m.className='hint warn'; m.textContent='链路体检失败：'+e.message; });
+};
 
 /* ---------- 启动 ---------- */
 loadEnv(); loadDisks(); loadGlossary();

@@ -45,7 +45,8 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Path (Join-Path $stage 'app\runtime'), (Join-Path $stage 'out') -Force | Out-Null
 
 Copy-Item (Join-Path $Source 'app\server.js'), (Join-Path $Source 'app\features.js'),
-  (Join-Path $Source 'app\qrcode.js'), (Join-Path $Source 'app\index.html') -Destination (Join-Path $stage 'app')
+  (Join-Path $Source 'app\qrcode.js'), (Join-Path $Source 'app\index.html'),
+  (Join-Path $Source 'app\usb_speedtest.ps1') -Destination (Join-Path $stage 'app')
 Copy-Item (Join-Path $Tools 'runtime\node.exe') -Destination (Join-Path $stage 'app\runtime')
 foreach ($t in 'CrystalDiskInfo', 'CrystalDiskMark') {
   Copy-Item (Join-Path $Tools $t) -Destination (Join-Path $stage 'app') -Recurse
@@ -59,7 +60,7 @@ Remove-Item (Join-Path $stage 'app\CrystalDiskInfo\DiskInfo.txt') -Force -ErrorA
 New-Item -ItemType Directory -Path (Join-Path $stage 'app\reports') -Force | Out-Null
 
 # ---------- 4. 版本指纹 + 完整性清单 ----------
-$codeFiles = 'server.js', 'features.js', 'qrcode.js', 'index.html'
+$codeFiles = 'server.js', 'features.js', 'qrcode.js', 'index.html', 'usb_speedtest.ps1'
 $joined = ''
 foreach ($f in $codeFiles) {
   $joined += (Get-FileHash (Join-Path $stage "app\$f") -Algorithm SHA256).Hash

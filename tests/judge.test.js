@@ -211,3 +211,15 @@ test('评审回归：报告不再出现“软件无法伪造”“排除扩容�
   assert.ok(!html.includes('排除扩容盘'));
   assert.ok(html.includes('测速参数'));
 });
+
+test('USB 测速历史 CSV：带引号逗号的父设备字段能正确解析', () => {
+  const f = path.join(os.tmpdir(), 'wb-usb-history-test.csv');
+  fs.writeFileSync(f, '\uFEFFTime,Drive,SizeMiB,WriteThrough_MBs,NormalWrite_MBs,UnbufferedRead_MBs,Parent,HubType\r\n' +
+    '2026-12-02 10:00:00,F:,1024,40.0,55.2,42.4,"USB,VID_214B&PID_0100&5",USB20_HUB\r\n', 'utf8');
+  const rows = S.usbHistory(f);
+  fs.unlinkSync(f);
+  assert.strictEqual(rows.length, 1);
+  assert.strictEqual(rows[0].drive, 'F:');
+  assert.strictEqual(rows[0].unbufferedRead, 42.4);
+  assert.strictEqual(rows[0].parent, 'USB,VID_214B&PID_0100&5');
+});
