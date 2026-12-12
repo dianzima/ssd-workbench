@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
-const F = require('./features.js'); // P1 / P2 / 二维码：零依赖离线功能模块
+const F = require('./features.js'); // 零依赖离线功能模块
 
 const ROOT = __dirname;
 /* 路径自适应：
@@ -909,7 +909,7 @@ async function runJob(job) {
     endStep(job, s, !out.bench.write.error, out.bench.write.error || ('顺序写 ' + out.bench.write.writeMBs + ' MB/s'));
     job.percent = 62;
 
-    // 6 4K 随机性能（P1 选测）：QD32 / 4 线程，反映开机与启动软件的真实体验
+    // 6 4K 随机性能（选测）：QD32 / 4 线程，反映开机与启动软件的真实体验
     const want4k = cfg.rand4k === true || cfg.rand4k === '1';
     if (want4k) {
       s = startStep(job, 'rand4k', '4K 随机读写测速（DiskSpd）', 62);
@@ -922,7 +922,7 @@ async function runJob(job) {
       job.percent = 72;
     } else { job.percent = 72; log(job, '按设置跳过 4K 随机测速'); }
 
-    // 7 持续分块写入（P1 选测）：观察 SLC 缓存耗尽后的掉速趋势
+    // 7 持续分块写入（选测）：观察 SLC 缓存耗尽后的掉速趋势
     const sustainedMB = Math.min(8192, Math.max(0, Number(cfg.sustainedMB) || 0));
     if (sustainedMB >= 256) {
       s = startStep(job, 'sustained', '持续写入 ' + sustainedMB + ' MB（近缓外趋势）', 72);
@@ -935,7 +935,7 @@ async function runJob(job) {
       job.percent = 82;
     } else { job.percent = 82; log(job, '按设置跳过持续写入测速'); }
 
-    // 8 分档写入-回读校验（P1）：全盘档必须有前端二次确认，后端再兜一次
+    // 8 分档写入-回读校验：全盘档必须有前端二次确认，后端再兜一次
     let verifyLevel = String(cfg.verifyLevel || '64');
     if (!['64', '1024', 'full'].includes(verifyLevel)) verifyLevel = '64';
     if (verifyLevel === 'full' && cfg.fullConfirm !== true) {
@@ -980,7 +980,7 @@ async function runJob(job) {
     endStep(job, s, true, out.verdict.title);
     job.percent = 96;
 
-    // 10 SMART 明细 / 二维码 / 标签 / 报告 / 凭证 一次生成（P1 + P2 + 新增）
+    // 10 SMART 明细 / 二维码 / 标签 / 报告 / 凭证一次生成
     s = startStep(job, 'report', '生成报告、凭证与盘贴二维码', 97);
     const cdiSection = (out.cdi && out.cdi.ok && out.cdi.data && out.cdi.data.section) || '';
     out.augment = {
@@ -1185,7 +1185,7 @@ function buildVoucher(d) {
     '</body></html>';
 }
 
-/* ---------- 批量任务（P1）：顺序逐盘检测，避免多盘同时测速争抢芯片组上行带宽 ---------- */
+/* ---------- 批量任务：顺序逐盘检测，避免多盘同时测速争抢芯片组上行带宽 ---------- */
 const batches = new Map();
 /* 批次同样不能无限堆积：跑完 6 小时、或总量超过 20 个时丢最早的已完成批次 */
 function pruneBatches() {
@@ -1394,7 +1394,7 @@ const server = http.createServer(async (req, res) => {
       setTimeout(() => process.exit(0), 1500);
       return;
     }
-    /* ---------- P2：术语 / 复查 / 打包 ---------- */
+    /* ---------- 术语 / 复查 / 打包 ---------- */
     if (p === '/api/glossary') return json(res, { items: F.GLOSSARY });
 
     if (p === '/api/history') {
@@ -1449,7 +1449,7 @@ const server = http.createServer(async (req, res) => {
       return html(res, F.labelPage(items, 'SSD 盘贴二维码标签（共 ' + items.length + ' 张）'));
     }
 
-    /* ---------- P1：批量检测 / 台账 ---------- */
+    /* ---------- 批量检测 / 台账 ---------- */
     if (p === '/api/batch' && req.method === 'POST') {
       const b = await body(req);
       const busy = runningJob();
@@ -1756,7 +1756,7 @@ function main() {
     console.log('工具目录: ' + TOOLS);
     console.log('按 Ctrl+C 停止服务');
     ensureAdmin().then(a => console.log('当前权限: ' + (a ? '管理员（可完整读取 SMART）' : '普通用户（SMART 受限，建议提权）')));
-    // 托盘图标（P2）：通知区域显示「运行中」，可双击打开、右键退出；实例令牌变化或服务关闭后自退
+    // 托盘图标：通知区域显示「运行中」，可双击打开、右键退出；实例令牌变化或服务关闭后自退
     if (process.platform === 'win32' && process.env.SSD_WB_TRAY !== '0' && !process.argv.includes('--once')) {
       try {
         const enc = Buffer.from(F.trayScript(PORT, REPORT_DIR), 'utf16le').toString('base64');

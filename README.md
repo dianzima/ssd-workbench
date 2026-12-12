@@ -78,4 +78,8 @@ node --test tests\judge.test.js
 
 ## 许可
 
-个人自用项目，未声明开源许可。仓库为私有。
+Copyright (c) 2026 dianzima (https://github.com/dianzima)
+
+本项目以 [PolyForm Noncommercial License 1.0.0](LICENSE) 发布：允许个人学习、研究、测试、爱好项目等**非商业**使用与修改，**禁止任何商业用途**。
+
+说明：该许可证不是 OSI 认可的开源许可证，属于 source-available（源码可获取）；如需商业授权，请联系作者。

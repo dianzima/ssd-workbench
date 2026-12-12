@@ -2,7 +2,7 @@
 # SSD 验货工作台 · 打包脚本
 #   输入：源码 app\（server.js / features.js / qrcode.js / index.html / usb_speedtest.ps1）
 #        第三方工具从已安装目录取（CrystalDiskInfo / CrystalDiskMark / node.exe）
-#   输出：dist\SSD验货工作台.exe + 使用说明.html + 文件校验.txt
+#   输出：dist\SSD验货工作台.exe + 使用说明.html + 文件校验.txt + LICENSE.txt
 #   流程：语法检查 -> 单元测试 -> 组包(7z) -> IExpress 生成单文件 exe -> 记录 SHA256
 # =============================================================================
 param(
@@ -57,7 +57,8 @@ Copy-Item (Join-Path $Tools 'runtime\node.exe') -Destination (Join-Path $stage '
 foreach ($t in 'CrystalDiskInfo', 'CrystalDiskMark') {
   Copy-Item (Join-Path $Tools $t) -Destination (Join-Path $stage 'app') -Recurse
 }
-Copy-Item (Join-Path $Source 'boot\boot.ps1'), (Join-Path $Source 'boot\7za.exe') -Destination $stage
+Copy-Item (Join-Path $Source 'boot\boot.ps1'), (Join-Path $Source 'boot\7za.exe'),
+  (Join-Path $Source 'LICENSE') -Destination $stage
 
 # 清掉开发者本机的痕迹：SMART 历史、CDI 配置里的盘序列号、旧报告
 Remove-Item (Join-Path $stage 'app\CrystalDiskInfo\Smart') -Recurse -Force -ErrorAction SilentlyContinue
@@ -97,7 +98,7 @@ $boot = [IO.File]::ReadAllText((Join-Path $Source 'boot\boot.ps1'), [Text.Encodi
 # ---------- 5. pkg.7z ----------
 Step '压缩载荷 pkg.7z'
 Push-Location $stage
-& $sevenZip a -t7z -mx=7 -bso0 -bsp0 (Join-Path $stage 'pkg.7z') 'app' 'version.txt' 'integrity.txt' 'boot.ps1' | Out-Null
+& $sevenZip a -t7z -mx=7 -bso0 -bsp0 (Join-Path $stage 'pkg.7z') 'app' 'version.txt' 'integrity.txt' 'boot.ps1' 'LICENSE' | Out-Null
 $zipExit = $LASTEXITCODE
 Pop-Location
 if ($zipExit -ne 0) { Fail '7z 压缩失败' }
@@ -168,5 +169,6 @@ $tpl = Get-Content (Join-Path $Source 'docs\文件校验.txt') -Raw -Encoding UT
 $tpl = $tpl.Replace('{{SIZE}}', "$size").Replace('{{SHA256}}', $hash).Replace('{{VERSION}}', $version).
   Replace('{{DATE}}', $date)
 $tpl | Set-Content (Join-Path $OutDir '文件校验.txt') -Encoding UTF8
+Copy-Item (Join-Path $Source 'LICENSE') (Join-Path $OutDir 'LICENSE.txt') -Force
 
 Write-Host '[DONE] 打包完成' -ForegroundColor Green

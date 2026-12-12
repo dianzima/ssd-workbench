@@ -1,8 +1,8 @@
 'use strict';
-/* SSD 验货工作台 · P1 / P2 / 二维码 功能模块（零 npm 依赖，全部离线）
-   P1: SMART 明细表、分档写入校验、4K 随机 + 持续写入(近缓外)、批量台账
-   P2: 按序列号复查、托盘图标、报告 zip 打包、新手术语
-   新增: 检测结果二维码 + 可剪贴的 A4 标签打印页
+/* SSD 验货工作台 · 功能模块（零 npm 依赖，全部离线）
+   SMART 明细表、分档写入校验、4K 随机 + 持续写入(近缓外)、批量台账
+   按序列号复查、托盘图标、报告 zip 打包、新手术语
+   检测结果二维码 + 可剪贴的 A4 标签打印页
    依赖: 同目录 qrcode.js（Kazuhiko Arase, MIT） */
 const fs = require('fs');
 const path = require('path');
